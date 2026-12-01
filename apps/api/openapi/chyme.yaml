@@ -1,0 +1,1012 @@
+openapi: 3.1.0
+
+info:
+  title: Chyme API
+  version: 0.1.0
+  summary: One OpenAI-compatible and one Anthropic-compatible endpoint over the providers you connect.
+  description: |
+    Chyme is a BYOK platform: the developer brings the provider keys, Chyme
+    holds them encrypted and speaks to the providers on their behalf.
+
+    Two doors lead into the same conversation. `POST /v1/chat/completions`
+    speaks the OpenAI chat completions protocol, and `POST /v1/messages`
+    speaks the Anthropic messages protocol. An OpenAI client or an Anthropic
+    client can both be pointed at Chyme and get the same answer, with the
+    same tools, the same skills and the same automatic fallbacks.
+
+    Every protected route needs an Ace ID access token in the `Authorization`
+    header. The owner of the request comes from the verified identity, never
+    from the request body, so one developer can never spend another
+    developer's key.
+
+    The cost figures Chyme reports are estimates. They are computed from the
+    providers' published prices and are never a bill.
+  contact:
+    name: Ace Base
+    url: https://ace-base.cc
+  license:
+    name: MIT
+
+servers:
+  - url: http://localhost:8080
+    description: A local development server.
+  - url: https://api.chyme.ace-base.cc
+    description: The production API.
+
+tags:
+  - name: Chat
+    description: The conversation surface.
+  - name: Vault
+    description: The provider credentials of a developer.
+  - name: Tools
+    description: The tools a model may call.
+  - name: Skills
+    description: The guidance that frames a conversation.
+  - name: Insights
+    description: What a developer spent.
+  - name: Service
+    description: The state of the service.
+
+security:
+  - aceId: []
+
+paths:
+  /healthz:
+    get:
+      tags: [Service]
+      summary: Liveness probe.
+      security: []
+      responses:
+        "200":
+          description: The service is alive.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: ok
+
+  /readyz:
+    get:
+      tags: [Service]
+      summary: Readiness probe.
+      security: []
+      responses:
+        "200":
+          description: The service is ready.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: ready
+
+  /v1/health:
+    get:
+      tags: [Service]
+      summary: The state of the service.
+      security: []
+      responses:
+        "200":
+          description: The state of the service.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+
+  /v1/version:
+    get:
+      tags: [Service]
+      summary: The build identity of the service.
+      security: []
+      responses:
+        "200":
+          description: The build identity.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Version"
+
+  /v1/models:
+    get:
+      tags: [Service]
+      summary: The providers Chyme supports and the published prices behind them.
+      security: []
+      responses:
+        "200":
+          description: The model registry and the price list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelsResponse"
+
+  /v1/me:
+    get:
+      tags: [Service]
+      summary: The account behind the presented token.
+      responses:
+        "200":
+          description: The Chyme account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          description: Identity is not configured on this deployment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /v1/chat/completions:
+    post:
+      tags: [Chat]
+      summary: Answer a conversation in the OpenAI chat completions protocol.
+      description: |
+        The request is read into Chyme's own shape, so it behaves exactly
+        like the same request through `POST /v1/messages`.
+
+        When the named model fails with a failure another model could survive
+        — a rate limit, an outage, a retired model — the request moves on to
+        the next model in the chain. The tokens of every attempt are added
+        together, and the `chyme` object of the answer reports what was
+        tried.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenAIChatRequest"
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenAIChatResponse"
+            text/event-stream:
+              schema:
+                type: string
+                description: The answer as a stream of server-sent events.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/messages:
+    post:
+      tags: [Chat]
+      summary: Answer a conversation in the Anthropic messages protocol.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnthropicMessageRequest"
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnthropicMessageResponse"
+            text/event-stream:
+              schema:
+                type: string
+                description: The answer as a stream of server-sent events.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/vault/credentials:
+    get:
+      tags: [Vault]
+      summary: The provider credentials of the developer.
+      responses:
+        "200":
+          description: The credentials, without their secrets.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  credentials:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Credential"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Vault]
+      summary: Connect a provider credential.
+      description: |
+        The secret is sealed with AES-256-GCM before it is written, under a
+        data key that is itself wrapped by a key-encryption key held outside
+        the database. The secret is never echoed back.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, label, secret]
+              properties:
+                provider:
+                  type: string
+                  examples: [openai]
+                label:
+                  type: string
+                  examples: [personal]
+                secret:
+                  type: string
+                  writeOnly: true
+      responses:
+        "201":
+          description: The stored credential, without its secret.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  credential:
+                    $ref: "#/components/schemas/Credential"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          description: A credential with that provider and label already exists.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /v1/vault/credentials/{id}:
+    delete:
+      tags: [Vault]
+      summary: Remove a provider credential.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The credential was removed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: boolean
+        "404":
+          description: The credential was not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /v1/tools:
+    get:
+      tags: [Tools]
+      summary: The tools of the developer.
+      responses:
+        "200":
+          description: The tools.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tools:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Tool"
+    post:
+      tags: [Tools]
+      summary: Define a tool the model may call.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ToolRequest"
+      responses:
+        "201":
+          description: The stored tool.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tool:
+                    $ref: "#/components/schemas/Tool"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /v1/tools/{id}:
+    delete:
+      tags: [Tools]
+      summary: Remove a tool.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The tool was removed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: boolean
+
+  /v1/skills:
+    get:
+      tags: [Skills]
+      summary: The skills of the developer.
+      responses:
+        "200":
+          description: The skills.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  skills:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Skill"
+    post:
+      tags: [Skills]
+      summary: Define a skill.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  examples: [review]
+                description:
+                  type: string
+                instructions:
+                  type: string
+      responses:
+        "201":
+          description: The stored skill.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  skill:
+                    $ref: "#/components/schemas/Skill"
+
+  /v1/skills/{id}:
+    delete:
+      tags: [Skills]
+      summary: Remove a skill.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The skill was removed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: boolean
+
+  /v1/insights:
+    get:
+      tags: [Insights]
+      summary: What the developer spent.
+      parameters:
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 365
+            default: 30
+      responses:
+        "200":
+          description: The usage of the period.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Insights"
+
+components:
+  securitySchemes:
+    aceId:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: An Ace ID access token.
+
+  responses:
+    BadRequest:
+      description: The request was rejected.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Unauthorized:
+      description: The request carried no usable token.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+
+  schemas:
+    ErrorEnvelope:
+      type: object
+      description: Every failed request answers with this envelope.
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              examples: [invalid_request]
+            message:
+              type: string
+            request_id:
+              type: string
+
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+        service:
+          type: string
+        version:
+          type: string
+        commit:
+          type: string
+        time:
+          type: string
+          format: date-time
+        environment:
+          type: string
+        auth_mode:
+          type: string
+
+    Version:
+      type: object
+      properties:
+        service:
+          type: string
+        version:
+          type: string
+        commit:
+          type: string
+        build_date:
+          type: string
+
+    Account:
+      type: object
+      properties:
+        user:
+          type: object
+          properties:
+            id:
+              type: string
+            email:
+              type: string
+            display_name:
+              type: string
+            avatar_url:
+              type: string
+        scopes:
+          type: array
+          items:
+            type: string
+        expires_at:
+          type: string
+
+    ProviderInfo:
+      type: object
+      properties:
+        id:
+          type: string
+          examples: [openai]
+        display_name:
+          type: string
+        auth_scheme:
+          type: string
+          enum: [bearer, header]
+
+    ModelPrice:
+      type: object
+      description: One published price, read from the provider's own page.
+      properties:
+        provider:
+          type: string
+        model:
+          type: string
+        modality:
+          type: string
+          enum: [text, image, audio]
+        tier:
+          type: string
+          enum: [frontier, balanced, fast, specialist]
+        input_per_million_usd:
+          type: number
+        output_per_million_usd:
+          type: number
+        cached_input_per_million_usd:
+          type: number
+        currency:
+          type: string
+        source_url:
+          type: string
+          format: uri
+        verified_at:
+          type: string
+          format: date-time
+        from:
+          type: string
+          format: date-time
+        until:
+          type: string
+          format: date-time
+        note:
+          type: string
+
+    ModelsResponse:
+      type: object
+      properties:
+        providers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProviderInfo"
+        models:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModelPrice"
+        pricing_catalog_version:
+          type: string
+        pricing_verified_at:
+          type: string
+          format: date-time
+        notice:
+          type: string
+
+    ToolDefinition:
+      type: object
+      properties:
+        type:
+          type: string
+          const: function
+        function:
+          type: object
+          properties:
+            name:
+              type: string
+            description:
+              type: string
+            parameters:
+              type: object
+              additionalProperties: true
+
+    OpenAIChatRequest:
+      type: object
+      required: [messages]
+      properties:
+        model:
+          type: string
+          description: "The model to use: provider/model, a bare model name, or auto."
+          examples: [openai/gpt-6.2-astra]
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpenAIMessage"
+        stream:
+          type: boolean
+          default: false
+        tools:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToolDefinition"
+        system:
+          type: string
+          description: Chyme's own way of naming the system instruction.
+        skills:
+          type: array
+          items:
+            type: string
+          description: The skills that frame the conversation.
+        fallback_models:
+          type: array
+          items:
+            type: string
+          description: The models to try after the named one.
+        temperature:
+          type: number
+        top_p:
+          type: number
+        max_tokens:
+          type: integer
+        max_completion_tokens:
+          type: integer
+        stop:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+
+    OpenAIMessage:
+      type: object
+      required: [role]
+      properties:
+        role:
+          type: string
+          enum: [system, user, assistant, tool]
+        content:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  text:
+                    type: string
+        tool_calls:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              type:
+                type: string
+              function:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  arguments:
+                    type: string
+        tool_call_id:
+          type: string
+
+    OpenAIChatResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+          const: chat.completion
+        created:
+          type: integer
+        model:
+          type: string
+        choices:
+          type: array
+          items:
+            type: object
+            properties:
+              index:
+                type: integer
+              message:
+                type: object
+                properties:
+                  role:
+                    type: string
+                  content:
+                    type: string
+                  tool_calls:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+              finish_reason:
+                type: string
+        usage:
+          type: object
+          properties:
+            prompt_tokens:
+              type: integer
+            completion_tokens:
+              type: integer
+            total_tokens:
+              type: integer
+        chyme:
+          $ref: "#/components/schemas/ChymeDetails"
+
+    ChymeDetails:
+      type: object
+      description: The fields Chyme adds to its own answers.
+      properties:
+        provider:
+          type: string
+        attempts:
+          type: array
+          items:
+            type: object
+            properties:
+              provider:
+                type: string
+              model:
+                type: string
+              status:
+                type: string
+              code:
+                type: string
+              message:
+                type: string
+              duration_ms:
+                type: integer
+        estimates:
+          type: array
+          items:
+            $ref: "#/components/schemas/Estimate"
+
+    Estimate:
+      type: object
+      description: A computed cost. It is an estimate, never a bill.
+      properties:
+        provider:
+          type: string
+        model:
+          type: string
+        input_cost:
+          type: number
+        output_cost:
+          type: number
+        total_cost:
+          type: number
+        currency:
+          type: string
+        source_url:
+          type: string
+          format: uri
+        verified_at:
+          type: string
+          format: date-time
+        is_estimate:
+          type: boolean
+          const: true
+
+    AnthropicMessageRequest:
+      type: object
+      required: [messages]
+      properties:
+        model:
+          type: string
+          examples: [anthropic/claude-4.5-sonnet]
+        max_tokens:
+          type: integer
+        system:
+          type: string
+        messages:
+          type: array
+          items:
+            type: object
+            properties:
+              role:
+                type: string
+                enum: [user, assistant]
+              content:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    type:
+                      type: string
+                    text:
+                      type: string
+        tools:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              description:
+                type: string
+              input_schema:
+                type: object
+                additionalProperties: true
+        stream:
+          type: boolean
+        skills:
+          type: array
+          items:
+            type: string
+        fallback_models:
+          type: array
+          items:
+            type: string
+
+    AnthropicMessageResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          const: message
+        role:
+          type: string
+        model:
+          type: string
+        content:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        stop_reason:
+          type: string
+        usage:
+          type: object
+          properties:
+            input_tokens:
+              type: integer
+            output_tokens:
+              type: integer
+        chyme:
+          $ref: "#/components/schemas/ChymeDetails"
+
+    Credential:
+      type: object
+      description: A provider credential, without its secret.
+      properties:
+        id:
+          type: string
+        provider:
+          type: string
+        label:
+          type: string
+        fingerprint:
+          type: string
+          description: A short, non-reversible summary of the secret.
+        status:
+          type: string
+        last_verified_at:
+          type: string
+          format: date-time
+        last_error:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Tool:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        parameters:
+          type: object
+          additionalProperties: true
+        execution:
+          type: string
+          enum: [http, client]
+        endpoint:
+          type: string
+          format: uri
+        method:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ToolRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        parameters:
+          type: object
+          additionalProperties: true
+        execution:
+          type: string
+          enum: [http, client]
+          default: client
+        endpoint:
+          type: string
+          format: uri
+          description: Where the tool runs, when Chyme runs it. It must be an HTTPS address outside the network Chyme runs in.
+        method:
+          type: string
+          default: POST
+
+    Skill:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        instructions:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Insights:
+      type: object
+      properties:
+        usage:
+          type: object
+          properties:
+            requests:
+              type: integer
+            failed:
+              type: integer
+            prompt_tokens:
+              type: integer
+            completion_tokens:
+              type: integer
+            estimated_cost:
+              type: number
+            average_latency_ms:
+              type: integer
+            by_provider:
+              type: object
+              additionalProperties:
+                type: object
+                additionalProperties: true
+            by_model:
+              type: object
+              additionalProperties:
+                type: object
+                additionalProperties: true
+        days:
+          type: integer
+        is_estimate:
+          type: boolean
+          const: true
+        notice:
+          type: string
+        pricing_verified_at:
+          type: string
+          format: date-time

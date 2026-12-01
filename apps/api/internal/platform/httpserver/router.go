@@ -9,8 +9,14 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/tab-gl/chyme/apps/api/internal/auth"
+	"github.com/tab-gl/chyme/apps/api/internal/chat"
 	"github.com/tab-gl/chyme/apps/api/internal/config"
+	"github.com/tab-gl/chyme/apps/api/internal/crypto"
 	"github.com/tab-gl/chyme/apps/api/internal/platform/httpx"
+	"github.com/tab-gl/chyme/apps/api/internal/pricing"
+	"github.com/tab-gl/chyme/apps/api/internal/providers"
+	"github.com/tab-gl/chyme/apps/api/internal/store"
+	"github.com/tab-gl/chyme/apps/api/internal/vault"
 	"github.com/tab-gl/chyme/apps/api/internal/version"
 )
 
@@ -31,6 +37,20 @@ type Dependencies struct {
 	Verifier auth.TokenVerifier
 	// Directory provisions the Chyme user for a verified identity.
 	Directory auth.Directory
+	// Keyring holds the key-encryption keys used to seal provider
+	// credentials. It is nil when no master key is configured.
+	Keyring *crypto.Keyring
+	// Registry holds the provider adapters.
+	Registry *providers.Registry
+	// Pricing is the published price list used for cost estimates.
+	Pricing pricing.Catalog
+	// Database is the Chyme Supabase project. It is nil when no database
+	// is configured, and the routes that need it then report that.
+	Database *store.Supabase
+	// Vault holds the provider credentials of a developer.
+	Vault vault.Store
+	// Chat runs the conversation requests.
+	Chat *chat.Service
 }
 
 // New builds the API handler with the full middleware chain.
@@ -70,8 +90,36 @@ func (s *Server) buildRouter() http.Handler {
 	router.Route("/v1", func(r chi.Router) {
 		r.Get("/health", s.handleHealth)
 		r.Get("/version", handleVersion)
+		r.Get("/models", s.handleModels)
+
 		if s.deps.Verifier != nil && s.deps.Directory != nil {
-			r.With(auth.Require(s.deps.Verifier, s.deps.Directory)).Get("/me", s.handleMe)
+			protected := r.With(auth.Require(s.deps.Verifier, s.deps.Directory))
+
+			protected.Get("/me", s.handleMe)
+
+			// The conversation surface. Both doors lead into the same
+			// service, so a developer can use an OpenAI client or an
+			// Anthropic client and get the same answer.
+			protected.Post("/chat/completions", s.handleChatCompletions)
+			protected.Post("/messages", s.handleMessages)
+
+			// The vault: the developer's own provider keys.
+			protected.Get("/vault/credentials", s.handleListCredentials)
+			protected.Post("/vault/credentials", s.handleCreateCredential)
+			protected.Delete("/vault/credentials/{id}", s.handleDeleteCredential)
+
+			// The tools a model may call.
+			protected.Get("/tools", s.handleListTools)
+			protected.Post("/tools", s.handleCreateTool)
+			protected.Delete("/tools/{id}", s.handleDeleteTool)
+
+			// The skills that frame a conversation.
+			protected.Get("/skills", s.handleListSkills)
+			protected.Post("/skills", s.handleCreateSkill)
+			protected.Delete("/skills/{id}", s.handleDeleteSkill)
+
+			// The usage of the developer.
+			protected.Get("/insights", s.handleInsights)
 		} else {
 			r.Get("/me", s.handleAuthUnavailable)
 		}

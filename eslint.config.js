@@ -38,4 +38,13 @@ export default tseslint.config(
       'no-console': ['error', {allow: ['warn', 'error']}],
     },
   },
+  {
+    // An ambient module declaration cannot carry a top-level import without
+    // turning into a module augmentation, so the type has to be pulled in
+    // with an inline `import()` there.
+    files: ['**/*.d.ts'],
+    rules: {
+      '@typescript-eslint/consistent-type-imports': 'off',
+    },
+  },
 );

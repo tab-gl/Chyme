@@ -25,6 +25,43 @@ export interface VersionResponse {
   build_date: string;
 }
 
+/** A provider Chyme can talk to, returned by `GET /v1/models`. */
+export interface ProviderInfo {
+  id: string;
+  display_name: string;
+  auth_scheme: 'bearer' | 'header';
+}
+
+/** One published price, returned by `GET /v1/models`. */
+export interface ModelPrice {
+  provider: string;
+  model: string;
+  modality: 'text' | 'image' | 'audio';
+  input_per_million_usd: number;
+  output_per_million_usd: number;
+  cached_input_per_million_usd?: number;
+  currency: string;
+  source_url: string;
+  verified_at: string;
+  from: string;
+  until?: string;
+  note?: string;
+}
+
+/**
+ * Payload returned by `GET /v1/models`.
+ *
+ * The prices are the providers' published rates. Anything Chyme derives from
+ * them is an estimate, never a bill.
+ */
+export interface ModelsResponse {
+  providers: ProviderInfo[];
+  models: ModelPrice[];
+  pricing_catalog_version: string;
+  pricing_verified_at: string;
+  notice: string;
+}
+
 /** Machine readable description of a failure. */
 export interface ApiErrorBody {
   code: string;

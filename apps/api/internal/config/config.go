@@ -78,6 +78,15 @@ type Config struct {
 	// MasterKeyVersion identifies the active key-encryption key so keys can
 	// be rotated without a data migration.
 	MasterKeyVersion string
+	// AllowPrivateToolEndpoints lets Chyme call a tool endpoint inside the
+	// network it runs in. It is off by default and only meant for local
+	// development, where a developer's own tool runs on their own machine.
+	AllowPrivateToolEndpoints bool
+	// MasterKeys holds the decoded key-encryption keys by version. It
+	// carries the single CHYME_MASTER_KEY as well as every version named
+	// in CHYME_MASTER_KEYS, so an old key can still open the credentials
+	// it sealed while a new one is used for new seals.
+	MasterKeys map[string][]byte
 }
 
 // ErrMissingMasterKey is returned when credential encryption is required but
@@ -91,19 +100,21 @@ var ErrMissingMasterKey = errors.New("chyme: master key is required")
 // request that needs them.
 func Load() (Config, error) {
 	cfg := Config{
-		Environment:            Environment(getenv("CHYME_ENV", string(EnvironmentDevelopment))),
-		Addr:                   getenv("CHYME_ADDR", ":8080"),
-		PublicURL:              getenv("CHYME_PUBLIC_URL", "http://localhost:8080"),
-		AllowedOrigins:         splitList(getenv("CHYME_CORS_ORIGINS", "http://localhost:5173")),
-		LogLevel:               strings.ToLower(getenv("CHYME_LOG_LEVEL", "info")),
-		AceIDIssuer:            strings.TrimRight(getenv("ACE_ID_ISSUER", ""), "/"),
-		AceIDClientID:          getenv("ACE_ID_CLIENT_ID", ""),
-		AceIDRedirectURI:       getenv("ACE_ID_REDIRECT_URI", ""),
-		AceIDAudiences:         splitList(getenv("ACE_ID_AUDIENCE", "")),
-		SupabaseURL:            strings.TrimRight(getenv("SUPABASE_URL", ""), "/"),
-		SupabaseServiceRoleKey: getenv("SUPABASE_SERVICE_ROLE_KEY", ""),
-		MasterKey:              getenv("CHYME_MASTER_KEY", ""),
-		MasterKeyVersion:       getenv("CHYME_MASTER_KEY_VERSION", "v1"),
+		Environment:               Environment(getenv("CHYME_ENV", string(EnvironmentDevelopment))),
+		Addr:                      getenv("CHYME_ADDR", ":8080"),
+		PublicURL:                 getenv("CHYME_PUBLIC_URL", "http://localhost:8080"),
+		AllowedOrigins:            splitList(getenv("CHYME_CORS_ORIGINS", "http://localhost:5173")),
+		LogLevel:                  strings.ToLower(getenv("CHYME_LOG_LEVEL", "info")),
+		AceIDIssuer:               strings.TrimRight(getenv("ACE_ID_ISSUER", ""), "/"),
+		AceIDClientID:             getenv("ACE_ID_CLIENT_ID", ""),
+		AceIDRedirectURI:          getenv("ACE_ID_REDIRECT_URI", ""),
+		AceIDAudiences:            splitList(getenv("ACE_ID_AUDIENCE", "")),
+		SupabaseURL:               strings.TrimRight(getenv("SUPABASE_URL", ""), "/"),
+		SupabaseServiceRoleKey:    getenv("SUPABASE_SERVICE_ROLE_KEY", ""),
+		MasterKey:                 getenv("CHYME_MASTER_KEY", ""),
+		MasterKeyVersion:          getenv("CHYME_MASTER_KEY_VERSION", "v1"),
+		AllowPrivateToolEndpoints: getenvBool("CHYME_ALLOW_PRIVATE_TOOL_ENDPOINTS", false),
+		MasterKeys:                map[string][]byte{},
 	}
 
 	var err error
@@ -136,6 +147,9 @@ func Load() (Config, error) {
 		cfg.AceIDAudiences = []string{cfg.AceIDClientID}
 	}
 
+	if err := cfg.loadMasterKeys(); err != nil {
+		return Config{}, err
+	}
 	if err := cfg.validate(); err != nil {
 		return Config{}, err
 	}
@@ -186,9 +200,40 @@ func (c Config) validate() error {
 	if c.RateLimitBurst < 0 {
 		return errors.New("chyme: CHYME_RATE_LIMIT_BURST must not be negative")
 	}
+	return nil
+}
+
+// loadMasterKeys decodes the key-encryption keys.
+//
+// Two forms are supported: a single CHYME_MASTER_KEY with its version, and
+// CHYME_MASTER_KEYS, a comma separated list of "version:base64key" pairs
+// that allows a key to be rotated while the old one keeps working.
+func (c *Config) loadMasterKeys() error {
 	if c.MasterKey != "" {
-		if _, err := DecodeMasterKey(c.MasterKey); err != nil {
+		key, err := DecodeMasterKey(c.MasterKey)
+		if err != nil {
 			return err
+		}
+		c.MasterKeys[c.MasterKeyVersion] = key
+	}
+
+	for _, entry := range splitList(getenv("CHYME_MASTER_KEYS", "")) {
+		version, encoded, found := strings.Cut(entry, ":")
+		version = strings.TrimSpace(version)
+		encoded = strings.TrimSpace(encoded)
+		if !found || version == "" || encoded == "" {
+			return fmt.Errorf("chyme: CHYME_MASTER_KEYS entries must look like version:base64key, got %q", entry)
+		}
+		key, err := DecodeMasterKey(encoded)
+		if err != nil {
+			return fmt.Errorf("%w (version %s)", err, version)
+		}
+		c.MasterKeys[version] = key
+	}
+
+	if len(c.MasterKeys) > 0 {
+		if _, ok := c.MasterKeys[c.MasterKeyVersion]; !ok {
+			return fmt.Errorf("chyme: the active master key version %q has no key", c.MasterKeyVersion)
 		}
 	}
 	return nil
@@ -220,6 +265,22 @@ func validateAbsoluteURL(name, value string) error {
 		return fmt.Errorf("chyme: %s must include a host", name)
 	}
 	return nil
+}
+
+// getenvBool reads a boolean setting.
+//
+// Only "1", "true" and "yes" turn a setting on; anything else is off. A
+// setting that is meant to be on has to be said plainly.
+func getenvBool(key string, fallback bool) bool {
+	raw := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
+	switch raw {
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
+	default:
+		return fallback
+	}
 }
 
 func getenv(key, fallback string) string {

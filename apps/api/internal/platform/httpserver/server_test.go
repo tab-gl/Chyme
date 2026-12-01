@@ -11,6 +11,8 @@ import (
 	"github.com/tab-gl/chyme/apps/api/internal/config"
 	"github.com/tab-gl/chyme/apps/api/internal/oidc"
 	"github.com/tab-gl/chyme/apps/api/internal/platform/httpx"
+	"github.com/tab-gl/chyme/apps/api/internal/pricing"
+	"github.com/tab-gl/chyme/apps/api/internal/providers"
 	"github.com/tab-gl/chyme/apps/api/internal/store"
 )
 
@@ -250,5 +252,43 @@ func TestProtectedRouteReportsAnUnconfiguredDeployment(t *testing.T) {
 	}
 	if envelope.Error.Code != "auth_not_configured" {
 		t.Errorf("code = %q, want auth_not_configured", envelope.Error.Code)
+	}
+}
+
+func TestModelsEndpointServesTheRegistryAndThePriceList(t *testing.T) {
+	server := New(testConfig(), Dependencies{
+		Registry: providers.DefaultRegistry(),
+		Pricing:  pricing.DefaultCatalog(),
+	})
+
+	recorder := httptest.NewRecorder()
+	server.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/v1/models", nil))
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+	var payload ModelsResponse
+	if err := json.Unmarshal(recorder.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if len(payload.Providers) != 8 {
+		t.Fatalf("providers = %d, want 8", len(payload.Providers))
+	}
+	if payload.Providers[0].ID != "openai" || payload.Providers[1].ID != "gemini" {
+		t.Errorf("providers = %v, want openai and gemini first", payload.Providers)
+	}
+	if len(payload.Models) == 0 {
+		t.Fatal("the price list is empty")
+	}
+	if payload.PricingCatalogVersion == "" || payload.PricingVerifiedAt.IsZero() {
+		t.Error("the price list carries no version or verification time")
+	}
+	if !strings.Contains(payload.Notice, "estimate") {
+		t.Errorf("notice = %q, want it to state that the figures are estimates", payload.Notice)
+	}
+	for _, entry := range payload.Models {
+		if entry.SourceURL == "" {
+			t.Errorf("%s/%s has no source URL", entry.Provider, entry.Model)
+		}
 	}
 }

@@ -1,8 +1,10 @@
 # Chyme — Implementation Plan
 
-**Status:** Phase 0 complete, Phase 1 complete, Phase 2 complete (backend and
-frontend identity wired; the live Ace ID client and the production domain are
-still outstanding — see §8).
+**Status:** Phase 0 complete, Phase 1 complete, Phase 2 complete, Phase 3
+complete (the provider engine, the chat and developer API surface, the vault
+and the landing-page overhaul are built and tested; the live Ace ID client,
+the service role key and the production domain are still outstanding — see
+§8).
 **Scope of this document:** what exists, what it means for Chyme, and exactly how
 the remaining phases are built. Product and API documentation live in
 [ACE-DOCS](../docs-link.md); this file is the engineering map.
@@ -491,7 +493,7 @@ live API status.
 - Registering the public SPA client in Ace ID and its client id.
 - The exact production callback URI, once the domain exists.
 
-### Phase 3 — Provider engine
+### Phase 3 — Provider engine *(complete)*
 
 1. `providers` package: contract, unified types, error normalization, registry.
 2. OpenAI adapter: chat completions, streaming, models, error mapping.
@@ -500,26 +502,80 @@ live API status.
 5. Tests against a recording proxy (no fabricated provider responses) plus
    live smoke tests when a real credential is available.
 
-### Phase 4 — Vault
+What Phase 3 actually built:
 
-1. `internal/crypto`: AES-256-GCM, envelope encryption, KEK versioning.
-2. Credential CRUD: connect, list (no plaintext), test, rotate, revoke.
-3. Ownership checks on every operation; audit trail in `request_logs`.
+| Area | What was built |
+| --- | --- |
+| Providers | A registry of eight providers — `anthropic`, `cerebras`, `gemini`, `groq`, `huggingface`, `mistral`, `openai`, `openrouter` — behind one contract, with normalized errors and bounded reads of a provider answer. |
+| Wire formats | The Anthropic adapter talks to `https://api.anthropic.com/v1/messages` with API version `2026-10-21`; the OpenAI-compatible adapter is generalized, so every compatible provider is reached the same way. |
+| Vault | AES-256-GCM envelope encryption with a random data key per credential, a versioned key-encryption key outside the database, and AAD binding. Every operation is scoped to the owner and no plaintext is ever returned. |
+| Pricing | A versioned catalogue (`2026-11-30`) with the published rates, their provenance, effective dates, model tiers and a deterministic fallback chain. `Catalog.Current` reports the price in force today, so the registry never lists a model twice. |
+| Chat | Model resolution, automatic failover down the fallback chain, combined accounting across every attempt (including the failed ones), skills, tool rounds and provider streaming. |
+| Tool safety | A strict endpoint policy by default; a relaxed one only for local development, behind `CHYME_ALLOW_PRIVATE_TOOL_ENDPOINTS`. The dialer resolves a name once, checks the addresses it resolved to and connects to one of those addresses, so a name cannot answer differently the second time and steer the connection somewhere it was not checked for. |
+| Developer API | OpenAI- and Anthropic-shaped chat routes, the credential, tool, skill and insights routes, and an OpenAPI 3.1 description of the whole surface (`apps/api/openapi/chyme.yaml`, 15 paths, 20 schemas). |
+| Schema | `supabase/migrations/0002_chat_tools_skills.sql` adds `tools` and `skills`; it is **applied** to the dedicated project, and RLS is enabled on all eight tables with zero policies. `request_logs` already existed in `0001` and is written by the API. |
+| Landing page | The overhaul described in §6.1. |
+
+### Phase 4 — Vault *(built in Phase 3)*
+
+1. `internal/crypto`: AES-256-GCM, envelope encryption, KEK versioning. — done
+2. Credential CRUD: connect, list (no plaintext), test, rotate, revoke. — done
+3. Ownership checks on every operation; audit trail in `request_logs`. — done
 4. Tests: no plaintext in responses, no plaintext in logs, cross-user access
-   denied, wrong KEK fails closed, nonce never reused.
+   denied, wrong KEK fails closed, nonce never reused. — done
 
-### Phase 5 — Chat
+### Phase 5 — Chat *(backend built in Phase 3; the interface is outstanding)*
 
 1. ReactBits components vendored where they improve the experience (streaming
    cursor, model comparison), the rest plain Astryx.
 2. Streaming over SSE, model switcher, system instructions, generation
-   settings, conversation persistence.
+   settings, conversation persistence. — the API side is done: SSE streaming in
+   both wire formats, tool rounds, skills and combined accounting.
 
-### Phase 6 — Developer API
+### Phase 6 — Developer API *(built in Phase 3)*
 
-1. OpenAI-compatible `POST /v1/chat/completions` (streaming and not).
-2. Developer API key issuance and revocation (hashed at rest).
-3. `openapi.yaml` for the whole surface, generated from the same types.
+1. OpenAI-compatible `POST /v1/chat/completions` (streaming and not). — done
+2. Developer API key issuance and revocation (hashed at rest). — the schema and
+   the hashing are done; the routes are outstanding.
+3. `openapi.yaml` for the whole surface, generated from the same types. — done:
+   `apps/api/openapi/chyme.yaml`, authored rather than generated.
+
+### 6.1 The landing page
+
+The landing page is the first thing a reader sees, so it is built like a
+product surface rather than like a documentation page. The rule that governs
+every animation on it is the one from the interaction recipes the page draws
+on: **animate `transform` and `opacity`, and nothing else.** Those two are
+composited by the graphics processor, so the animation runs on the GPU even
+while the page behind it is busy. A filter, a mask or a clip-path takes the
+element off the compositor and repaints it on every frame, which is exactly
+what makes a transition stutter.
+
+| Layer | What it does | Where it lives |
+| --- | --- | --- |
+| Lenis | Takes over the scroll of the page so a wheel moves it the way a reader expects. It stands down completely when the reader asked for less motion. | `src/animation/useSmoothScroll.ts` |
+| GSAP + ScrollTrigger | Owns what belongs to the scroll: the panels that rise as they come into view, the groups that stagger, the parallax. ScrollTrigger is used rather than an intersection observer on purpose — a reader who jumps to the bottom of the page with the anchor bar must still find every section visible, and an observer only ever hears about elements that crossed the viewport. | `src/animation/useScrollReveal.ts`, `src/animation/gsapPlugins.ts` |
+| Motion | Owns what belongs to an element rather than to the scroll: the entrance of the hero badge, the magnetic pull of the primary button, the sliding indicator on the wire-format tabs, and the counter that counts itself up. | `src/animation/motion.ts`, `src/animation/TextReveal.tsx` |
+| vgpu + WGSL | Draws the aurora behind the hero on the graphics processor. The shader is a fullscreen pass in `src/animation/gpu/chyme-aurora.wgsl`, prepared at build time by the `@vgpu/wgsl` Vite loader, and the runtime is loaded on demand: a browser without WebGPU never downloads it. | `src/animation/gpu/GpuBackdrop.tsx` |
+| View transitions | The browser's own picture-before-and-after transition, used for the wire-format switch. The CSS animates only the transform and the opacity, so the switch is carried by the compositor. | `src/animation/viewTransition.ts`, `src/index.css` |
+| Free component libraries | MagicUI's bento grid, magic card, dot pattern, marquee and shimmer button, and ReactBits' count-up, adapted to the Chyme theme and to TypeScript. The sources were reviewed and the adaptations are Chyme's own; nothing is redistributed as a library. | `src/components/vendor/` |
+
+Three rules hold the page together:
+
+1. **A decoration never breaks the page.** If the browser has no WebGPU, if
+   the adapter cannot be acquired, if the shader fails to compile, or if the
+   reader asked for less motion, the backdrop falls back to a CSS gradient
+   that carries the same colours. The page is complete either way.
+2. **Nothing is animated on load that the reader did not ask for.** A reader
+   who asked for less motion gets a plain page: no reveal, no parallax, no
+   smooth scroll, no shimmer.
+3. **The page is readable without JavaScript animations.** Every word,
+   heading and price is in the document; the animation only decides when it
+   appears.
+
+The bento grid is the shape of the product: one endpoint, automatic failover,
+pooled tokens, tools, skills and an encrypted vault, laid out as panels of
+different sizes so the page reads as a set of related parts.
 
 ### Phase 7 — Insights and release
 
@@ -572,6 +628,14 @@ live API status.
 | `internal/platform/httpserver/middleware.go` | Request id, logging, recovery, timeout, security headers, CORS, rate limit. |
 | `internal/config/config_test.go`, `internal/platform/httpserver/server_test.go` | Configuration and HTTP behaviour tests. |
 | `internal/platform/httpserver/auth_flow_test.go` | The end-to-end identity flow against a local provider and database stub. |
+| `internal/crypto/` | The versioned AES-256-GCM envelope encryption and its security tests. |
+| `internal/vault/` | The owner-scoped encrypted credential store, its isolation tests and its tamper tests. |
+| `internal/providers/` | The provider contract, the normalized errors, the bounded reads and the eight adapters. |
+| `internal/pricing/` | The versioned price catalogue, the effective dates, the estimates, the provenance and the deterministic fallback chain. |
+| `internal/chat/` | The chat service: model resolution, failover, combined accounting, skills, tool rounds, streaming and the two wire formats. |
+| `internal/store/chat.go` | The owner-scoped tool, skill, request-log and usage-summary operations. |
+| `internal/platform/httpserver/chat.go`, `vault.go`, `models.go` | The chat, credential, tool, skill, insights and model-registry handlers. |
+| `openapi/chyme.yaml` | The OpenAPI 3.1 description of the whole API surface. |
 | `Makefile` | `build`, `run`, `test`, `vet`, `fmt`, `fmt-check`, `tidy`. |
 | `.env.example` | Every environment variable, documented. |
 
@@ -582,7 +646,14 @@ live API status.
 | `package.json`, `vite.config.ts`, `tsconfig.json`, `index.html` | Vite 8 + React 19 + Tailwind 4 app, `/v1` proxy to the Go API. |
 | `src/index.css` | Astryx + Tailwind layer order, self-hosted fonts. |
 | `src/main.tsx` | Mounts the app inside the theme and authentication providers. |
-| `src/App.tsx` | The application shell: side navigation, modules, backend status. |
+| `src/App.tsx` | The route: the landing page at `/`, the workspace at `/app`. |
+| `src/app/router.ts` | The two routes, handled on top of the browser's own history. |
+| `src/workspace/WorkspaceShell.tsx` | The workspace: side navigation, modules, backend status. |
+| `src/landing/` | The landing page: navigation, hero, feature bento, provider strip, how it works, developer section, footer. |
+| `src/animation/` | The animation layer: smooth scroll, scroll orchestration, Motion primitives, view transitions and the GPU backdrop. |
+| `src/components/vendor/` | The adapted free component-library components: bento grid, magic card, dot pattern, marquee, shimmer button, count-up. |
+| `src/lib/cn.ts` | The class-name joiner the adapted components expect. |
+| `src/test/setup.ts` | The browser stubs the animation layer needs under jsdom. |
 | `src/theme/chymeTheme.ts` | The Milk and Marigold theme source. |
 | `src/theme/icons.tsx` | Solar Iconset registry for Astryx semantic icon names. |
 | `src/theme/ThemeRoot.tsx` | Theme provider and colour-mode context. |
@@ -600,7 +671,7 @@ live API status.
 | `src/auth/aceId.test.ts`, `src/auth/AuthGate.test.ts` | Configuration and route tests. |
 | `src/components/AccountPanel.tsx` | The account panel: sign in, sign out, and the account behind the session. |
 | `vercel.json` | The Vercel build and the SPA rewrite that keeps `/auth/callback` working. |
-| `src/App.test.tsx` | Render smoke test. |
+| `src/App.test.tsx` | Render smoke test for both routes. |
 
 ### Created — `packages/shared`
 
@@ -614,14 +685,13 @@ live API status.
 | Path | Purpose |
 | --- | --- |
 | `migrations/0001_initial_schema.sql` | The schema in §4 — authored and **applied** to the dedicated `chyme` project (§0). |
+| `migrations/0002_chat_tools_skills.sql` | The `tools` and `skills` tables — authored and **applied** to the dedicated project. |
 
-### Next files (Phase 3)
+### Next files (Phase 4 — the chat interface)
 
-`packages/providers/{contract.ts,registry.ts,errors.ts}` ·
-`apps/api/internal/providers/{openai.ts,gemini.ts}` ·
-`apps/api/internal/crypto/{envelope.go,aesgcm.go}` ·
-`openapi/openapi.yaml` ·
-`apps/web/src/routes/{chat,vault,models,insights}`
+`apps/web/src/routes/{chat,vault,models,insights}` ·
+`apps/web/src/components/Chat/*` (streaming, model switcher, tool rounds) ·
+`apps/api/internal/platform/httpserver/apikeys.go` (issuance and revocation)
 
 ---
 

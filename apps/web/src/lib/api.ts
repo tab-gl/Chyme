@@ -9,6 +9,7 @@ import {
   ApiError,
   type ApiErrorEnvelope,
   type HealthResponse,
+  type ModelsResponse,
   type VersionResponse,
 } from '@chyme/shared';
 
@@ -98,6 +99,13 @@ export interface AccountResponse {
   user: AccountUser;
   scopes: string[];
   expires_at?: string;
+}
+
+/**
+ * getModels reads the model registry and the published price list.
+ */
+export function getModels(options: RequestOptions = {}): Promise<ModelsResponse> {
+  return request<ModelsResponse>('/models', options);
 }
 
 /**

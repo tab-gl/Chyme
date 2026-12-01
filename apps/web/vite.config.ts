@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { wgslVitePlugin } from '@vgpu/wgsl/loader-vite';
 
 /**
  * The dev server proxies the API routes to the Go service so the browser
@@ -21,7 +22,7 @@ const allowedHosts = (process.env.CHYME_VITE_ALLOWED_HOSTS ?? '.e2b.app')
   .filter((host) => host.length > 0);
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), wgslVitePlugin()],
   server: {
     host: '0.0.0.0',
     port: 5173,
@@ -35,10 +36,32 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
+    rolldownOptions: {
+      output: {
+        // The animation libraries change far less often than the
+        // application does, so they are split into their own chunks and
+        // stay in the browser's cache between releases.
+        codeSplitting: {
+          groups: [
+            {
+              name: 'animation',
+              test: /node_modules[\\/](gsap|@gsap|lenis|motion|framer-motion|motion-dom|motion-utils)[\\/]/,
+              priority: 20,
+            },
+            {
+              name: 'design-system',
+              test: /node_modules[\\/]@astryxdesign[\\/]/,
+              priority: 10,
+            },
+          ],
+        },
+      },
+    },
   },
   test: {
     environment: 'jsdom',
     globals: true,
+    setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
   },
 });

@@ -11,10 +11,15 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/tab-gl/chyme/apps/api/internal/chat"
 	"github.com/tab-gl/chyme/apps/api/internal/config"
+	"github.com/tab-gl/chyme/apps/api/internal/crypto"
 	"github.com/tab-gl/chyme/apps/api/internal/oidc"
 	"github.com/tab-gl/chyme/apps/api/internal/platform/httpserver"
+	"github.com/tab-gl/chyme/apps/api/internal/pricing"
+	"github.com/tab-gl/chyme/apps/api/internal/providers"
 	"github.com/tab-gl/chyme/apps/api/internal/store"
+	"github.com/tab-gl/chyme/apps/api/internal/vault"
 	"github.com/tab-gl/chyme/apps/api/internal/version"
 )
 
@@ -105,7 +110,10 @@ func configureLogging(level string) {
 // and reports the protected routes as unavailable, which keeps local
 // development and the container health checks working.
 func buildDependencies(cfg config.Config) (httpserver.Dependencies, error) {
-	var deps httpserver.Dependencies
+	deps := httpserver.Dependencies{
+		Registry: providers.DefaultRegistry(),
+		Pricing:  pricing.DefaultCatalog(),
+	}
 
 	if cfg.AceIDIssuer == "" || cfg.AceIDClientID == "" {
 		slog.Warn("chyme: ace id is not configured; protected routes are disabled")
@@ -136,5 +144,39 @@ func buildDependencies(cfg config.Config) (httpserver.Dependencies, error) {
 
 	deps.Verifier = verifier
 	deps.Directory = directory
+	deps.Database = directory
+
+	if len(cfg.MasterKeys) > 0 {
+		keyring, err := crypto.NewKeyring(cfg.MasterKeyVersion, cfg.MasterKeys)
+		if err != nil {
+			return deps, err
+		}
+		deps.Keyring = keyring
+		slog.Info("chyme: credential encryption is enabled",
+			"active_key_version", keyring.ActiveVersion())
+
+		credentialStore, err := vault.NewPostgres(directory, keyring)
+		if err != nil {
+			return deps, err
+		}
+		deps.Vault = credentialStore
+	} else {
+		slog.Warn("chyme: no master key is configured; credential encryption is disabled")
+	}
+
+	if deps.Vault != nil {
+		deps.Chat = chat.NewService(
+			deps.Registry,
+			deps.Vault,
+			&chat.SkillStore{Database: directory},
+			&chat.ToolStore{Database: directory},
+			deps.Pricing,
+			&chat.UsageRecorder{Database: directory},
+		)
+		deps.Chat.ToolPolicy = chat.ToolPolicy{AllowPrivate: cfg.AllowPrivateToolEndpoints}
+	} else {
+		slog.Warn("chyme: the vault is not configured; chat is unavailable")
+	}
+
 	return deps, nil
 }

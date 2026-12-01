@@ -28,6 +28,9 @@ var ErrNotFound = errors.New("chyme: record not found")
 // ErrUnavailable is returned when Supabase cannot be reached.
 var ErrUnavailable = errors.New("chyme: database is unavailable")
 
+// ErrConflict is returned when a write breaks a uniqueness rule.
+var ErrConflict = errors.New("chyme: the record already exists")
+
 // User is a Chyme user, keyed by the Ace ID subject.
 type User struct {
 	// ID is the Chyme identifier of the user.
@@ -200,6 +203,9 @@ func (s *Supabase) request(ctx context.Context, method, path string, headers map
 		return nil, fmt.Errorf("%w: the response could not be read", ErrUnavailable)
 	}
 
+	if response.StatusCode == http.StatusConflict {
+		return nil, fmt.Errorf("%w: the record already exists", ErrConflict)
+	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return nil, fmt.Errorf("%w: the database responded with status %d", ErrUnavailable, response.StatusCode)
 	}
@@ -241,4 +247,98 @@ func parseUser(row map[string]any) (*User, error) {
 		return nil, fmt.Errorf("%w: the user row is incomplete", ErrUnavailable)
 	}
 	return user, nil
+}
+
+// CredentialColumns are the columns of a provider credential row.
+const CredentialColumns = "id,user_id,provider,label,ciphertext,wrapped_dek,nonce,key_version,fingerprint,status,last_verified_at,last_error,created_at,updated_at"
+
+// ListCredentialRows returns the provider credential rows of one user.
+//
+// The owner is part of the filter, so a row belonging to another developer
+// is never returned.
+func (s *Supabase) ListCredentialRows(ctx context.Context, userID string) ([]map[string]any, error) {
+	if strings.TrimSpace(userID) == "" {
+		return nil, fmt.Errorf("chyme: an owner is required")
+	}
+	query := url.Values{}
+	query.Set("user_id", "eq."+userID)
+	query.Set("select", CredentialColumns)
+	query.Set("order", "created_at.asc")
+
+	return s.request(ctx, http.MethodGet, "/rest/v1/provider_credentials?"+query.Encode(), nil, nil)
+}
+
+// CredentialRow returns one provider credential row of one user.
+//
+// It returns nil when there is no such row for this owner.
+func (s *Supabase) CredentialRow(ctx context.Context, userID, id string) (map[string]any, error) {
+	if strings.TrimSpace(userID) == "" || strings.TrimSpace(id) == "" {
+		return nil, nil
+	}
+	query := url.Values{}
+	query.Set("user_id", "eq."+userID)
+	query.Set("id", "eq."+id)
+	query.Set("select", CredentialColumns)
+	query.Set("limit", "1")
+
+	rows, err := s.request(ctx, http.MethodGet, "/rest/v1/provider_credentials?"+query.Encode(), nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	return rows[0], nil
+}
+
+// InsertCredentialRow stores a provider credential row.
+//
+// A uniqueness conflict is reported as ErrConflict, so the caller can tell a
+// duplicate apart from a database that cannot be reached.
+func (s *Supabase) InsertCredentialRow(ctx context.Context, row map[string]any) (map[string]any, error) {
+	body, err := json.Marshal(row)
+	if err != nil {
+		return nil, fmt.Errorf("chyme: the credential payload could not be encoded: %w", err)
+	}
+
+	rows, err := s.request(ctx, http.MethodPost,
+		"/rest/v1/provider_credentials?on_conflict=user_id,provider,label",
+		map[string]string{"Prefer": "resolution=ignore-duplicates,return=representation"}, body)
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, fmt.Errorf("%w: the credential was not stored", ErrUnavailable)
+	}
+	return rows[0], nil
+}
+
+// DeleteCredentialRow removes one provider credential row of one user.
+func (s *Supabase) DeleteCredentialRow(ctx context.Context, userID, id string) error {
+	if strings.TrimSpace(userID) == "" || strings.TrimSpace(id) == "" {
+		return ErrNotFound
+	}
+	query := url.Values{}
+	query.Set("user_id", "eq."+userID)
+	query.Set("id", "eq."+id)
+
+	_, err := s.request(ctx, http.MethodDelete, "/rest/v1/provider_credentials?"+query.Encode(), nil, nil)
+	return err
+}
+
+// UpdateCredentialRow changes one provider credential row of one user.
+func (s *Supabase) UpdateCredentialRow(ctx context.Context, userID, id string, changes map[string]any) error {
+	if strings.TrimSpace(userID) == "" || strings.TrimSpace(id) == "" {
+		return ErrNotFound
+	}
+	body, err := json.Marshal(changes)
+	if err != nil {
+		return fmt.Errorf("chyme: the credential update could not be encoded: %w", err)
+	}
+	query := url.Values{}
+	query.Set("user_id", "eq."+userID)
+	query.Set("id", "eq."+id)
+
+	_, err = s.request(ctx, http.MethodPatch, "/rest/v1/provider_credentials?"+query.Encode(), nil, body)
+	return err
 }

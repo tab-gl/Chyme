@@ -2,7 +2,7 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 
 import { ApiError } from '@chyme/shared';
 
-import { getAccount, getHealth, getVersion } from './api';
+import { getAccount, getHealth, getModels, getVersion } from './api';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -129,5 +129,42 @@ describe('getAccount', () => {
       status: 401,
       code: 'invalid_token',
     });
+  });
+});
+
+describe('getModels', () => {
+  it('reads the model registry and the price list', async () => {
+    const payload = {
+      providers: [{ id: 'openai', display_name: 'OpenAI', auth_scheme: 'bearer' }],
+      models: [
+        {
+          provider: 'openai',
+          model: 'gpt-6.2-astra',
+          modality: 'text',
+          input_per_million_usd: 8,
+          output_per_million_usd: 40,
+          currency: 'USD',
+          source_url: 'https://developers.openai.com/api/docs/pricing',
+          verified_at: '2026-11-30T00:00:00Z',
+          from: '2026-11-30T00:00:00Z',
+        },
+      ],
+      pricing_catalog_version: '2026-11-30',
+      pricing_verified_at: '2026-11-30T00:00:00Z',
+      notice: 'Any cost Chyme computes from them is an estimate, not a bill.',
+    };
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(getModels()).resolves.toEqual(payload);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/v1/models',
+      expect.objectContaining({ method: 'GET' }),
+    );
   });
 });

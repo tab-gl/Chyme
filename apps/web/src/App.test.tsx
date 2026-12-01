@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
 import App from './App';
@@ -9,7 +9,28 @@ import { ChymeThemeProvider } from './theme/ThemeRoot';
  * theme token without asserting on markup that is still moving.
  */
 describe('App', () => {
-  it('renders the shell and the backend status panel', () => {
+  beforeEach(() => {
+    window.history.replaceState({}, '', '/');
+  });
+
+  it('renders the landing page at the root', () => {
+    const { container } = render(
+      <ChymeThemeProvider>
+        <App />
+      </ChymeThemeProvider>,
+    );
+
+    // The headline is revealed a word at a time, so it is read from the
+    // heading rather than from a single text node.
+    const heading = container.querySelector('h1');
+    expect(heading?.textContent).toContain('Every model you can reach.');
+    expect(heading?.textContent).toContain('One key that never leaves.');
+    expect(screen.getAllByText('Open the workspace').length).toBeGreaterThan(0);
+  });
+
+  it('renders the workspace shell at the workspace route', () => {
+    window.history.replaceState({}, '', '/app');
+
     render(
       <ChymeThemeProvider>
         <App />

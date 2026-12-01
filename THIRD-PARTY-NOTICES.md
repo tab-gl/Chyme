@@ -19,6 +19,48 @@ The components are used inside the Chyme application. They are not
 redistributed, sublicensed, or sold as a standalone library or a hosted
 service.
 
+## Magic UI — MIT
+
+<https://github.com/magicuidesign/magicui> · Copyright (c) Magic UI contributors.
+
+The bento grid, magic card, dot pattern, marquee and shimmer button are
+adapted into `apps/web/src/components/vendor/`. The adaptations are Chyme's
+own — re-typed for TypeScript, restyled to the Chyme theme — and are used
+inside the Chyme application. They are not redistributed as a library.
+
+## Motion — MIT
+
+<https://github.com/motiondivision/motion> · `motion`.
+
+The entrance and interaction states on the landing page.
+
+## GSAP — standard "no charge" licence
+
+<https://github.com/greensock/GSAP> · `gsap`, `@gsap/react`.
+
+The scroll orchestration on the landing page. GSAP's core and ScrollTrigger are
+free to use; the club plugins are not installed and not used.
+
+## Lenis — MIT
+
+<https://github.com/darkroomengineering/lenis> · `lenis`.
+
+The smooth scroll on the landing page.
+
+## vgpu — MIT
+
+<https://github.com/vercel-labs/vgpu> · `vgpu`.
+
+The WebGPU surface the landing page's backdrop is drawn on, and the
+`@vgpu/wgsl` build-time shader loader.
+
+## three.js — MIT
+
+<https://github.com/mrdoob/three.js> · `three`.
+
+A peer dependency of `vgpu`, which uses it for its scene and client typing
+surfaces.
+
 ## Solar Icons — MIT
 
 <https://github.com/saoudi-h/solar-icons> · `@solar-icons/react`.
