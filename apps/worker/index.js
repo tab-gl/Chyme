@@ -130,7 +130,7 @@ async function getDiscovery(env) {
     return discoveryMemo.value;
   }
   const value = await fetchJson(issuer + "/.well-known/openid-configuration");
-  if (value.issuer !== issuer || !value.jwks_uri || !value.userinfo_endpoint) {
+  if (value.issuer !== issuer || !value.jwks_uri) {
     throw new Error("invalid_identity_configuration");
   }
   discoveryMemo = { issuer, value, expiresAt: Date.now() + 300000 };
@@ -262,6 +262,7 @@ async function resolveIdentity(token, env) {
     return verifyJwt(token, env, discovery);
   }
 
+  if (!discovery.userinfo_endpoint) throw new Error("invalid_token");
   const response = await fetch(discovery.userinfo_endpoint, {
     headers: {
       Accept: "application/json",
