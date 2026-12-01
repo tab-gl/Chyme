@@ -1,0 +1,41 @@
+{
+  "name": "chyme",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chyme \u2014 a lightweight, developer-focused BYOK AI infrastructure platform by Ace Base.",
+  "license": "MIT",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @chyme/web dev",
+    "dev:api": "make -C apps/api run",
+    "build": "pnpm --filter @chyme/web build",
+    "build:api": "make -C apps/api build",
+    "typecheck": "pnpm -r --no-bail --workspace-concurrency=1 typecheck",
+    "lint": "pnpm -r --no-bail --workspace-concurrency=1 lint",
+    "format": "pnpm -r --no-bail --workspace-concurrency=1 format",
+    "format:check": "pnpm -r --no-bail --workspace-concurrency=1 format:check",
+    "test": "pnpm -r --no-bail --workspace-concurrency=1 test",
+    "test:api": "make -C apps/api test",
+    "theme:build": "pnpm --filter @chyme/web theme:build",
+    "theme:check": "pnpm --filter @chyme/web theme:check"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@astryxdesign/cli",
+      "@astryxdesign/core",
+      "esbuild"
+    ]
+  },
+  "type": "module",
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

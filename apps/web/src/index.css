@@ -1,0 +1,128 @@
+/*
+ * Chyme — global styles.
+ *
+ * Layer order for Astryx + Tailwind coexistence in Vite.
+ * Priority (lowest → highest):
+ *   reset → theme → base → astryx-base → astryx-theme → components → utilities
+ */
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
+/* Tailwind — theme variables and preflight, kept below Astryx's own layers. */
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+
+/* Astryx — reset and component styles. */
+@import '@astryxdesign/core/reset.css';
+@import '@astryxdesign/core/astryx.css';
+
+/* Chyme — the built "Milk and Marigold" theme. */
+@import './theme/generated/chyme.css';
+
+/* Astryx tokens bridged into Tailwind utilities (bg-surface, text-primary…). */
+@import '@astryxdesign/core/tailwind-theme.css';
+
+/* Tailwind utilities sit last so they win over component styles. */
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/*
+ * Fonts — self-hosted, so the interface never depends on a font CDN.
+ * Figtree is the interface face; Instrument Serif is the editorial face.
+ */
+@import '@fontsource/figtree/400.css';
+@import '@fontsource/figtree/500.css';
+@import '@fontsource/figtree/600.css';
+@import '@fontsource/figtree/700.css';
+@import '@fontsource/instrument-serif/400.css';
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-background-body);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * Chyme — the animation layer.
+ *
+ * Everything here is written to be carried by the compositor. The keyframes
+ * move and fade; they never touch a filter, a mask or a box-shadow, because
+ * animating those takes the element off the compositor and repaints it on
+ * every frame.
+ */
+@keyframes chyme-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes chyme-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes chyme-pulse-ring {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+/*
+ * The view transition. The browser matches the elements before and after the
+ * change by their transition names, and animates the pair. Only transform
+ * and opacity are animated, so the whole thing runs on the graphics
+ * processor.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-group(*) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/*
+ * A reader who asked for less motion gets none of it. The rules below turn
+ * off the animations that would otherwise run on their own.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

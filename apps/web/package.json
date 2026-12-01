@@ -1,0 +1,61 @@
+{
+  "name": "@chyme/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Chyme web application — Astryx components, Milk & Marigold theme, ReactBits interactions.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "theme:build": "astryx theme build src/theme/chymeTheme.ts --out src/theme/generated/chyme.css",
+    "theme:check": "astryx theme build src/theme/chymeTheme.ts --out src/theme/generated/chyme.css --check"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "0.7.17",
+    "@astryxdesign/theme-neutral": "0.7.17",
+    "@chyme/shared": "workspace:*",
+    "@fontsource/figtree": "5.3.0",
+    "@fontsource/instrument-serif": "5.3.0",
+    "@gsap/react": "2.1.2",
+    "@solar-icons/react": "2.8.0",
+    "@stylexjs/stylex": "0.19.2",
+    "@vgpu/wgsl": "0.6.0",
+    "ace-id-sdk": "0.2.5",
+    "gsap": "3.15.1",
+    "lenis": "1.3.29",
+    "motion": "14.14.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.180.0",
+    "vgpu": "0.6.0"
+  },
+  "devDependencies": {
+    "@astryxdesign/cli": "0.7.17",
+    "@eslint/js": "10.0.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "^24.19.4",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "eslint": "10.16.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "jsdom": "31.0.1",
+    "prettier": "3.10.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  },
+  "browserslist": [
+    "last 1 Chrome version"
+  ]
+}
