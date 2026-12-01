@@ -6,6 +6,18 @@
   "framework": "vite",
   "rewrites": [
     {
+      "source": "/v1/:path*",
+      "destination": "https://api.chyme.ace-base.cc/v1/:path*"
+    },
+    {
+      "source": "/healthz",
+      "destination": "https://api.chyme.ace-base.cc/healthz"
+    },
+    {
+      "source": "/readyz",
+      "destination": "https://api.chyme.ace-base.cc/readyz"
+    },
+    {
       "source": "/((?!assets/|brand/).*)",
       "destination": "/index.html"
     }
