@@ -36,6 +36,14 @@ service.
 
 <https://github.com/tab-gl/aid-sdk> · `ace-id-sdk`.
 
+Used for the browser sign-in: discovery, PKCE, the authorization code exchange
+and the ID token verification.
+
+## jose — MIT
+
+<https://github.com/panva/jose> · `jose`, used by the Ace ID SDK to verify ID
+tokens against the provider's published keys.
+
 ## Chi — MIT
 
 <https://github.com/go-chi/chi> · `github.com/go-chi/chi/v5`.

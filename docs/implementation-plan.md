@@ -1,9 +1,46 @@
 # Chyme — Implementation Plan
 
-**Status:** Phase 0 complete, Phase 1 in progress.
+**Status:** Phase 0 complete, Phase 1 complete, Phase 2 complete (backend and
+frontend identity wired; the live Ace ID client and the production domain are
+still outstanding — see §8).
 **Scope of this document:** what exists, what it means for Chyme, and exactly how
 the remaining phases are built. Product and API documentation live in
 [ACE-DOCS](../docs-link.md); this file is the engineering map.
+
+---
+
+## 0. Approved decisions
+
+These were confirmed by the project owner and are the defaults Chyme is built
+against. A decision is not proof that the underlying account resource exists:
+the OIDC client, the production domain and the deployment targets still need
+account access.
+
+| # | Decision | Concretely |
+| --- | --- | --- |
+| **A1** | The supplied artwork is the official Chyme brand. | SVG preferred, PNG fallback, original proportions and colours preserved, no invented replacement. The temporary placeholder was removed once the artwork arrived. |
+| **A2** | Ace ID is the only identity provider. | Issuer `https://identity.ace-base.cc`; a **dedicated public SPA client** using Authorization Code + PKCE (S256); exact redirect URIs only, no wildcards; **no client secret in the frontend**. |
+| **A3** | Minimal scopes. | Exactly `openid profile email`. |
+| **A4** | A dedicated Supabase project named `chyme`. | Never reuse or migrate the `ace-id` project; RLS enabled on every table; service-role access from the backend only; ownership keyed by the verified Ace ID `sub`. |
+| **A5** | Official provider pricing with provenance. | Prices taken from the official OpenAI and Gemini pages, with the source URL and a verification timestamp; input, output and modality-specific prices where published; every computed figure labelled an **estimate**, never an actual bill. |
+| **A6** | Deployment defaults. | Frontend on Vercel, Go API on Cloud Run, database on the dedicated Supabase project. |
+
+### What A4 produced
+
+The dedicated project exists and carries the Phase 2 schema:
+
+| Property | Value |
+| --- | --- |
+| Project name | `chyme` |
+| Project reference | `kqwbobyxyukqzdftktjy` |
+| Region | `ap-southeast-1` |
+| API endpoint | `https://kqwbobyxyukqzdftktjy.supabase.co` |
+| Schema | `supabase/migrations/0001_initial_schema.sql`, applied as migration `initial_schema` (version `20261201011810`) |
+| RLS | Enabled on all six tables, **zero policies** — only the service role reads or writes |
+| Verified | The `anon` role sees **0 rows** of `public.users` and its inserts are rejected by RLS, while the service role path is the only writer |
+
+The `ace-id` project (`kcrzrzvpngddgbnxekch`) was **not** modified: its
+migration history still contains only its own two historical migrations.
 
 ---
 
@@ -126,37 +163,41 @@ Browser ──HTML/JS──► Vite (apps/web, React 19 + Astryx)
   `picture`, `locale`, plus the reserved set `iss`, `aud`, `exp`, `iat`, `nbf`,
   `nonce`, `azp`, `auth_time`, `at_hash`, `c_hash`, `jti`.
 
-### 3.2 What Chyme needs from the owner (open requirements)
+### 3.2 What Chyme needs from the owner
 
-| ID | Requirement | Why | Blocking |
-| --- | --- | --- | --- |
-| A1 | A **public client** registered for Chyme in Ace ID (via AIDC): `client_id`, and the redirect URIs `http://localhost:5173/auth/callback` plus the production callback URL | The PKCE flow needs a registered public client | Phase 2 |
-| A2 | Confirmation that the deployment's issuer is `https://identity.ace-base.cc` (or the operator's origin) | Discovery and issuer pinning depend on it | Phase 2 |
-| A3 | The **Ace ID userinfo/scopes** Chyme should request (`openid profile email` is the SDK default) | Decides which claims are available for the profile | Phase 2 |
-| A4 | Whether Chyme needs **refresh-token rotation** or only short-lived access tokens on the server | Decides whether the backend stores refresh tokens | Phase 2 |
-| A5 | A **Supabase project** for Chyme (new project or branch on `ace-id`) | Application data storage | Phase 2 |
+| ID | Requirement | Status |
+| --- | --- | --- |
+| Q1 | A **public client** registered for Chyme in Ace ID (via AIDC): `client_id`, and the redirect URIs `http://localhost:5173/auth/callback` plus the production callback URL | The client *type* is decided (public SPA, PKCE S256, no secret). The **registration** still has to be made by someone with console access — see §8, item O1. |
+| Q2 | The deployment's issuer | **Decided:** `https://identity.ace-base.cc`. Discovery and issuer pinning depend on it. |
+| Q3 | The Ace ID scopes Chyme requests | **Decided:** exactly `openid profile email`. |
+| Q4 | Refresh-token handling | The browser SDK keeps the refresh token and refreshes the access token; the **backend never stores a refresh token** — it only ever verifies the access token it is presented. |
+| Q5 | A Supabase project for Chyme | **Done:** the dedicated `chyme` project, applied and verified (§0). |
 
 Nothing else about Ace ID has to be invented: every endpoint Chyme calls is
 either standard OIDC discovery/JWKS or a path confirmed in `tab-gl/AceID`.
 
 ### 3.3 How the Go backend verifies a token
 
-`apps/api/internal/auth` (Phase 2) implements standard OIDC verification, with
-the same rules the SDK enforces:
+`apps/api/internal/oidc` implements standard OIDC verification, with the same
+rules the SDK enforces:
 
 1. Fetch `{issuer}/.well-known/openid-configuration` (cached, issuer-pinned,
    size-limited, HTTPS-only except loopback).
 2. Fetch the JWKS from `jwks_uri` (cached per URI; refetch on unknown `kid`,
    with a cooldown to stop a key-id flood).
 3. Verify the ID token signature with the allowed asymmetric algorithms only.
-4. Check `iss` (exact, trailing slash tolerated), `aud` (contains the client
-   id), `exp` (with a small clock skew), `iat`, `azp` when `aud` is an array,
-   and `nonce` when the client sent one.
+4. Check `iss` (exact), `aud` (contains an accepted audience), `exp` (with a
+   60 second clock skew), `iat`, `nbf`, and `azp` — which must name this
+   client whenever the token carries more than one audience. The `nonce` and
+   `state` checks belong to the browser, where the SDK compares them with the
+   stored transaction; the backend never sees either.
 5. Derive the user from `sub` only. Email and display name are presentation
    data, never identifiers.
 
 An access token is validated the same way when it is a JWT; opaque access
 tokens are validated against `userinfo_endpoint` with the token as the bearer.
+A token that claims to be a JWT is **never** downgraded to an opaque token:
+a broken signature is a rejection, not a fallback.
 
 ---
 
@@ -386,7 +427,7 @@ settings differ).
 Deliverable: this document. Conflicts, missing dependencies, and risks are in
 §1.3.
 
-### Phase 1 — Foundation *(in progress)*
+### Phase 1 — Foundation *(complete)*
 
 1. Workspace: pnpm workspace, Go module, `apps/web` on Vite 8 + React 19 +
    Tailwind 4 + Astryx, `packages/shared` for the contract types.
@@ -403,17 +444,52 @@ Deliverable: this document. Conflicts, missing dependencies, and risks are in
 `make -C apps/api test` pass; the app loads with the real branding and shows a
 live API status.
 
-### Phase 2 — Authentication
+### Phase 2 — Authentication *(complete)*
 
-1. `apps/api/internal/auth`: discovery + JWKS clients with caching, token
-   verification, `azp`/`nonce`/`aud`/`exp` checks.
-2. Middleware that resolves a request to a verified Ace ID user, plus a
-   `users` upsert keyed on `sub`.
-3. Frontend: `ace-id-sdk` sign-in (popup with a redirect fallback), session
-   storage, an `AuthProvider`, and protected routes.
-4. Apply `0001_initial_schema.sql` once A5 is decided; enable RLS.
-5. Tests: token verification table tests (valid, expired, wrong audience,
-   unknown `kid`, wrong issuer, `alg: none`, HMAC), and cross-user isolation.
+**Built**
+
+1. `apps/api/internal/oidc` — a standard-library OIDC verifier: discovery
+   with a pinned issuer, a cached JWKS with one throttled forced refresh on an
+   unknown `kid`, and signature verification for `RS*`, `PS*`, `ES*` and
+   `EdDSA`. `none` and every HMAC algorithm are refused. Claims are checked
+   exactly as the official Ace ID SDK checks them: `iss`, `aud` (with `azp`
+   required when the token carries several audiences), `exp`, `iat`, `nbf`,
+   and a non-empty `sub`.
+2. `apps/api/internal/auth` — the middleware that turns a bearer token into a
+   verified caller. It never trusts a client-supplied identity: the subject
+   comes from the provider, and the Chyme account is provisioned from it.
+3. `apps/api/internal/store` — the Supabase (PostgREST) writer. The service
+   role key stays on the server, `upsert` is keyed on `ace_id_sub`, and the
+   browser never talks to the database.
+4. `apps/api/internal/platform/httpserver` — `GET /v1/me`, protected by the
+   authentication middleware. Without an Ace ID configuration the route
+   answers `503 auth_not_configured` instead of failing to boot.
+5. `apps/web/src/auth` — the browser side built on the **official**
+   `ace-id-sdk`: the SDK owns discovery, PKCE, the code exchange and the ID
+   token verification; Chyme owns the route, the session UI and the API call.
+   The callback route is `/auth/callback`, derived from the page origin.
+6. `supabase/migrations/0001_initial_schema.sql` — applied to the dedicated
+   `chyme` project (see §0). RLS is enabled on every table with no policy.
+
+**Tests**
+
+- Token table tests: valid, expired, wrong issuer, wrong audience, multiple
+  audiences without `azp`, tampered signature, tampered payload, `alg: none`,
+  HMAC, unknown `kid`, missing `sub`, `iat` in the future, malformed input.
+- Key handling tests for RSA, ECDSA (P-256) and Ed25519 published keys.
+- UserInfo resolution for an opaque access token, including the rule that a
+  token that *claims* to be a JWT is never downgraded to an opaque token.
+- Middleware tests: missing token, wrong token, malformed `Authorization`
+  header, provisioning failure, and a client-supplied user id that is ignored.
+- End-to-end HTTP test: a local OIDC provider and a local database stub
+  behind the real router — a signed token yields the account, a token for
+  another audience is refused before the database is touched, and a
+  client-supplied subject never reaches storage.
+
+**Still outstanding (needs account access, not code)**
+
+- Registering the public SPA client in Ace ID and its client id.
+- The exact production callback URI, once the domain exists.
 
 ### Phase 3 — Provider engine
 
@@ -479,11 +555,23 @@ live API status.
 | `go.mod`, `go.sum` | Module `github.com/tab-gl/chyme/apps/api`; one dependency (Chi). |
 | `cmd/chyme-api/main.go` | Entry point, signal handling, graceful shutdown. |
 | `internal/config/config.go` | Environment configuration and validation. |
+| `internal/oidc/oidc.go` | The verifier, the identity it returns, and the errors it reports. |
+| `internal/oidc/metadata.go` | Discovery document: fetch, cache, issuer pinning, endpoint validation. |
+| `internal/oidc/jwks.go` | Key set: fetch, cache, RSA/ECDSA/Ed25519 keys, forced refresh on an unknown `kid`. |
+| `internal/oidc/jwt.go` | Compact JWS decoding. Nothing is trusted before the signature is checked. |
+| `internal/oidc/userinfo.go` | Identity resolution for an opaque access token. |
+| `internal/oidc/oidc_test.go` | The token verification table tests and the key handling tests. |
+| `internal/auth/auth.go` | The principal, the request context, and the authentication middleware. |
+| `internal/auth/auth_test.go` | Middleware tests, including the ignored client-supplied identity. |
+| `internal/store/supabase.go` | The Supabase writer: the `users` upsert keyed on the Ace ID subject. |
+| `internal/store/supabase_test.go` | Store tests: upsert shape, filters, and failure reporting. |
 | `internal/version/version.go` | Build identity (stamped with `-ldflags`). |
 | `internal/platform/httpx/httpx.go` | JSON writer, error envelope, request-id context. |
 | `internal/platform/httpserver/router.go` | Router, middleware chain, routes. |
+| `internal/platform/httpserver/me.go` | The protected `GET /v1/me` handler. |
 | `internal/platform/httpserver/middleware.go` | Request id, logging, recovery, timeout, security headers, CORS, rate limit. |
 | `internal/config/config_test.go`, `internal/platform/httpserver/server_test.go` | Configuration and HTTP behaviour tests. |
+| `internal/platform/httpserver/auth_flow_test.go` | The end-to-end identity flow against a local provider and database stub. |
 | `Makefile` | `build`, `run`, `test`, `vet`, `fmt`, `fmt-check`, `tidy`. |
 | `.env.example` | Every environment variable, documented. |
 
@@ -493,7 +581,7 @@ live API status.
 | --- | --- |
 | `package.json`, `vite.config.ts`, `tsconfig.json`, `index.html` | Vite 8 + React 19 + Tailwind 4 app, `/v1` proxy to the Go API. |
 | `src/index.css` | Astryx + Tailwind layer order, self-hosted fonts. |
-| `src/main.tsx` | Mounts the app inside the theme provider. |
+| `src/main.tsx` | Mounts the app inside the theme and authentication providers. |
 | `src/App.tsx` | The application shell: side navigation, modules, backend status. |
 | `src/theme/chymeTheme.ts` | The Milk and Marigold theme source. |
 | `src/theme/icons.tsx` | Solar Iconset registry for Astryx semantic icon names. |
@@ -502,8 +590,16 @@ live API status.
 | `src/lib/api.ts`, `src/lib/api.test.ts` | API client and its tests. |
 | `src/components/BackendStatus.tsx` | Live API health panel. |
 | `src/components/ThemeModeToggle.tsx` | Light / dark / system switch. |
-| `src/brand/ChymeWordmark.tsx` | Wordmark component. |
-| `public/brand/chyme-mark.svg` | Placeholder mark (replace with the supplied artwork). |
+| `src/brand/ChymeWordmark.tsx` | The official artwork, rendered as a `<picture>` with the SVG and the PNG fallback. |
+| `public/brand/chyme-logo.svg` | The preferred asset: the supplied artwork, embedded verbatim. |
+| `public/brand/chyme-logo.png`, `public/brand/chyme-logo@2x.png` | The PNG fallbacks at 512 px and full resolution. |
+| `src/auth/aceId.ts` | The Ace ID client configuration: issuer, client id, scope, redirect URI. |
+| `src/auth/AuthGate.tsx` | Owns the single Ace ID client and routes the callback. |
+| `src/auth/AuthCallback.tsx` | The `/auth/callback` route: the SDK finishes the exchange, the page moves on. |
+| `src/auth/useAccount.ts` | Reads the Chyme account for the token in use. |
+| `src/auth/aceId.test.ts`, `src/auth/AuthGate.test.ts` | Configuration and route tests. |
+| `src/components/AccountPanel.tsx` | The account panel: sign in, sign out, and the account behind the session. |
+| `vercel.json` | The Vercel build and the SPA rewrite that keeps `/auth/callback` working. |
 | `src/App.test.tsx` | Render smoke test. |
 
 ### Created — `packages/shared`
@@ -517,28 +613,46 @@ live API status.
 
 | Path | Purpose |
 | --- | --- |
-| `migrations/0001_initial_schema.sql` | The schema in §4 — authored, **not applied** (waiting on A5). |
+| `migrations/0001_initial_schema.sql` | The schema in §4 — authored and **applied** to the dedicated `chyme` project (§0). |
 
-### Next files (Phase 2)
+### Next files (Phase 3)
 
-`apps/api/internal/auth/{discovery.go,jwks.go,verify.go,claims.go,provider.go}` ·
-`apps/api/internal/platform/httpserver/auth_middleware.go` ·
-`apps/api/internal/store/{users.go,supabase.go}` ·
-`apps/web/src/auth/{AceIdProvider.tsx,useSession.ts}` ·
-`apps/web/src/auth/callback.tsx` ·
-`apps/api/internal/auth/*_test.go`
+`packages/providers/{contract.ts,registry.ts,errors.ts}` ·
+`apps/api/internal/providers/{openai.ts,gemini.ts}` ·
+`apps/api/internal/crypto/{envelope.go,aesgcm.go}` ·
+`openapi/openapi.yaml` ·
+`apps/web/src/routes/{chat,vault,models,insights}`
 
 ---
 
-## 8. Open decisions for the project owner
+## 8. Open items for the project owner
 
-1. **Logo assets** (R1) — the official Chyme artwork, so the placeholder mark
-   can be replaced.
-2. **Ace ID client** (A1–A4) — a registered public client and the scopes Chyme
-   should request.
-3. **Supabase project** (A5) — a dedicated `chyme` project, or a branch on
-   `ace-id`.
-4. **Pricing source** for cost estimates — a maintained table in the
-   repository, or a periodically synced upstream.
-5. **Deployment target** — where the Go API and the built frontend run, which
-   fixes the CORS list and the Ace ID redirect URI.
+### Resolved
+
+| # | Item | Resolution |
+| --- | --- | --- |
+| A1 | Official Chyme artwork | Supplied and installed; the placeholder is gone. |
+| A2, A3 | Ace ID issuer, client type, scopes | Decided: `https://identity.ace-base.cc`, public SPA client with PKCE S256, `openid profile email` (A2, A3). |
+| A4 | Supabase project | The dedicated `chyme` project exists and carries the schema; `ace-id` is untouched (§0). |
+| A5 | Pricing source | The official OpenAI and Gemini pages, with source URL and verification timestamp; estimates are labelled as estimates. |
+| — | Deployment target | Vercel for the frontend, Cloud Run for the API, dedicated Supabase for the database. |
+
+### Still needs account access — not code
+
+| # | Item | What is needed | What happens meanwhile |
+| --- | --- | --- | --- |
+| O1 | The Ace ID public client | Register a public SPA client in Ace ID / AIDC with the exact redirect URIs (`http://localhost:5173/auth/callback` and the production one), then put its client id in `VITE_ACE_ID_CLIENT_ID` and `ACE_ID_CLIENT_ID`. | The frontend shows the "no client id configured" notice and the API answers `503 auth_not_configured` on the protected routes. |
+| O2 | The service role key | Copy the `chyme` project service role key from the Supabase dashboard into `SUPABASE_SERVICE_ROLE_KEY` in `apps/api/.env`. It is never committed and never reaches the browser. | The protected routes stay disabled; the local flow is covered by the end-to-end test against a local provider and database stub. |
+| O3 | The production domain | The exact production origin, which fixes the production callback URI, the CORS allowlist and `CHYME_PUBLIC_URL`. | The callback URI is derived from the page origin, so the code needs no change — only the registration does. |
+| O4 | Deployment resources | The Vercel project, the Cloud Run service and the secret manager entries. | Nothing is deployed, and no automatic deployment workflow is enabled. |
+
+### Verification that could not be performed from the build environment
+
+- **Live Ace ID round trip.** The identity provider host is not reachable from
+  the build sandbox, so the flow was verified against the official SDK's
+  documented contract and against a local provider that mirrors it
+  (discovery, JWKS, token endpoint, `sub`/`aud`/`iss`/`exp`). The first live
+  sign-in against the real issuer is still to be done.
+- **Live PostgREST round trip.** The same restriction applies to the Supabase
+  REST host. The schema, the RLS isolation and the unique constraint were
+  verified directly against the live database through the management API.

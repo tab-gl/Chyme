@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/tab-gl/chyme/apps/api/internal/auth"
 	"github.com/tab-gl/chyme/apps/api/internal/config"
 	"github.com/tab-gl/chyme/apps/api/internal/platform/httpx"
 	"github.com/tab-gl/chyme/apps/api/internal/version"
@@ -16,12 +17,25 @@ import (
 // Server owns the routed handler of the API.
 type Server struct {
 	cfg     config.Config
+	deps    Dependencies
 	handler http.Handler
 }
 
+// Dependencies carries the collaborators the routes need.
+//
+// They are optional so the service can start without an identity provider
+// configuration — the protected routes then report that they are unavailable
+// instead of failing to boot.
+type Dependencies struct {
+	// Verifier resolves Ace ID bearer tokens into verified identities.
+	Verifier auth.TokenVerifier
+	// Directory provisions the Chyme user for a verified identity.
+	Directory auth.Directory
+}
+
 // New builds the API handler with the full middleware chain.
-func New(cfg config.Config) *Server {
-	server := &Server{cfg: cfg}
+func New(cfg config.Config, deps Dependencies) *Server {
+	server := &Server{cfg: cfg, deps: deps}
 	server.handler = server.buildRouter()
 	return server
 }
@@ -56,6 +70,11 @@ func (s *Server) buildRouter() http.Handler {
 	router.Route("/v1", func(r chi.Router) {
 		r.Get("/health", s.handleHealth)
 		r.Get("/version", handleVersion)
+		if s.deps.Verifier != nil && s.deps.Directory != nil {
+			r.With(auth.Require(s.deps.Verifier, s.deps.Directory)).Get("/me", s.handleMe)
+		} else {
+			r.Get("/me", s.handleAuthUnavailable)
+		}
 	})
 
 	return router

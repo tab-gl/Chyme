@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"github.com/tab-gl/chyme/apps/api/internal/config"
+	"github.com/tab-gl/chyme/apps/api/internal/oidc"
 	"github.com/tab-gl/chyme/apps/api/internal/platform/httpserver"
+	"github.com/tab-gl/chyme/apps/api/internal/store"
 	"github.com/tab-gl/chyme/apps/api/internal/version"
 )
 
@@ -31,7 +33,12 @@ func run() error {
 	}
 	configureLogging(cfg.LogLevel)
 
-	server := httpserver.New(cfg)
+	deps, err := buildDependencies(cfg)
+	if err != nil {
+		return err
+	}
+
+	server := httpserver.New(cfg, deps)
 	httpServer := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           server.Handler(),
@@ -90,4 +97,44 @@ func configureLogging(level string) {
 	}
 	handler := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slogLevel})
 	slog.SetDefault(slog.New(handler))
+}
+
+// buildDependencies wires the identity provider and the data store.
+//
+// Both are optional: a deployment without them serves the public endpoints
+// and reports the protected routes as unavailable, which keeps local
+// development and the container health checks working.
+func buildDependencies(cfg config.Config) (httpserver.Dependencies, error) {
+	var deps httpserver.Dependencies
+
+	if cfg.AceIDIssuer == "" || cfg.AceIDClientID == "" {
+		slog.Warn("chyme: ace id is not configured; protected routes are disabled")
+		return deps, nil
+	}
+
+	verifier, err := oidc.NewVerifier(oidc.Config{
+		Issuer:          cfg.AceIDIssuer,
+		Audiences:       cfg.AceIDAudiences,
+		UserInfoEnabled: true,
+	})
+	if err != nil {
+		return deps, err
+	}
+
+	if cfg.SupabaseURL == "" {
+		slog.Warn("chyme: supabase is not configured; protected routes are disabled")
+		return deps, nil
+	}
+
+	directory, err := store.New(store.Options{
+		URL:            cfg.SupabaseURL,
+		ServiceRoleKey: cfg.SupabaseServiceRoleKey,
+	})
+	if err != nil {
+		return deps, err
+	}
+
+	deps.Verifier = verifier
+	deps.Directory = directory
+	return deps, nil
 }

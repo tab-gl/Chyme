@@ -80,3 +80,36 @@ export function getHealth(options: RequestOptions = {}): Promise<HealthResponse>
 export function getVersion(options: RequestOptions = {}): Promise<VersionResponse> {
   return request<VersionResponse>('/version', options);
 }
+
+/**
+ * AccountUser is the Chyme account behind the presented Ace ID token.
+ */
+export interface AccountUser {
+  id: string;
+  email?: string;
+  display_name?: string;
+  avatar_url?: string;
+}
+
+/**
+ * AccountResponse is the payload of GET /v1/me.
+ */
+export interface AccountResponse {
+  user: AccountUser;
+  scopes: string[];
+  expires_at?: string;
+}
+
+/**
+ * getAccount reads the Chyme account of the signed-in developer.
+ *
+ * The access token is the only credential sent: the API resolves the account
+ * from the verified Ace ID identity and never from anything the browser
+ * claims about the user.
+ */
+export function getAccount(
+  accessToken: string,
+  options: RequestOptions = {},
+): Promise<AccountResponse> {
+  return request<AccountResponse>('/me', { ...options, accessToken });
+}

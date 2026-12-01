@@ -50,6 +50,9 @@ importers:
       '@stylexjs/stylex':
         specifier: 0.19.2
         version: 0.19.2
+      ace-id-sdk:
+        specifier: 0.2.5
+        version: 0.2.5(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1006,6 +1009,15 @@ packages:
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
 
+  ace-id-sdk@0.2.5:
+    resolution: {integrity: sha512-ZmOP+NG7M0JuY8aoM6WSHP82PL+iYT/unsQoORrBWJlZ+O7EnlBmZ78Gg98EujQ3HileVQtVNa5JfKepaS/7Yg==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      react: '>=18'
+    peerDependenciesMeta:
+      react:
+        optional: true
+
   acorn-jsx@5.3.2:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
     peerDependencies:
@@ -1416,6 +1428,9 @@ packages:
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
+
+  jose@5.10.0:
+    resolution: {integrity: sha512-s+3Al/p9g32Iq+oqXxkW//7jk2Vig6FF1CFqzVXoTUXt2qz89YWbL+OwS17NFYEvxC35n0FKeGO2LGYSxeM2Gg==}
 
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
@@ -2871,6 +2886,12 @@ snapshots:
 
   '@vitest/spy@5.1.2': {}
 
+  ace-id-sdk@0.2.5(react@19.3.1):
+    dependencies:
+      jose: 5.10.0
+    optionalDependencies:
+      react: 19.3.1
+
   acorn-jsx@5.3.2(acorn@8.19.0):
     dependencies:
       acorn: 8.19.0
@@ -3289,6 +3310,8 @@ snapshots:
   isobject@3.0.1: {}
 
   jiti@2.7.0: {}
+
+  jose@5.10.0: {}
 
   js-tokens@4.0.0: {}
 

@@ -2,7 +2,7 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 
 import { ApiError } from '@chyme/shared';
 
-import { getHealth, getVersion } from './api';
+import { getAccount, getHealth, getVersion } from './api';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -83,5 +83,51 @@ describe('getVersion', () => {
       '/v1/version',
       expect.objectContaining({ method: 'GET' }),
     );
+  });
+});
+
+describe('getAccount', () => {
+  it('sends the access token and reads the account', async () => {
+    const payload = {
+      user: { id: 'user-1', email: 'person@example.com', display_name: 'Test Person' },
+      scopes: ['openid', 'profile', 'email'],
+    };
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(getAccount('access-token')).resolves.toEqual(payload);
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/v1/me',
+      expect.objectContaining({
+        method: 'GET',
+        headers: expect.objectContaining({ Authorization: 'Bearer access-token' }),
+      }),
+    );
+  });
+
+  it('reports a rejected token', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: { code: 'invalid_token', message: 'rejected', request_id: 'req-2' },
+          }),
+          { status: 401, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
+
+    await expect(getAccount('expired-token')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 401,
+      code: 'invalid_token',
+    });
   });
 });

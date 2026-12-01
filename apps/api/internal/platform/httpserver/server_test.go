@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -8,7 +9,9 @@ import (
 	"testing"
 
 	"github.com/tab-gl/chyme/apps/api/internal/config"
+	"github.com/tab-gl/chyme/apps/api/internal/oidc"
 	"github.com/tab-gl/chyme/apps/api/internal/platform/httpx"
+	"github.com/tab-gl/chyme/apps/api/internal/store"
 )
 
 func testConfig() config.Config {
@@ -24,7 +27,7 @@ func testConfig() config.Config {
 }
 
 func TestHealthEndpoint(t *testing.T) {
-	server := New(testConfig())
+	server := New(testConfig(), Dependencies{})
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/v1/health", nil)
 
@@ -46,7 +49,7 @@ func TestHealthEndpoint(t *testing.T) {
 }
 
 func TestLivenessAndReadiness(t *testing.T) {
-	server := New(testConfig())
+	server := New(testConfig(), Dependencies{})
 	for _, path := range []string{"/healthz", "/readyz"} {
 		recorder := httptest.NewRecorder()
 		server.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
@@ -57,7 +60,7 @@ func TestLivenessAndReadiness(t *testing.T) {
 }
 
 func TestNotFoundUsesErrorEnvelope(t *testing.T) {
-	server := New(testConfig())
+	server := New(testConfig(), Dependencies{})
 	recorder := httptest.NewRecorder()
 	server.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/v1/nope", nil))
 
@@ -77,7 +80,7 @@ func TestNotFoundUsesErrorEnvelope(t *testing.T) {
 }
 
 func TestCORSAllowsConfiguredOriginOnly(t *testing.T) {
-	server := New(testConfig())
+	server := New(testConfig(), Dependencies{})
 
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/v1/health", nil)
@@ -97,7 +100,7 @@ func TestCORSAllowsConfiguredOriginOnly(t *testing.T) {
 }
 
 func TestCORSAnswersPreflight(t *testing.T) {
-	server := New(testConfig())
+	server := New(testConfig(), Dependencies{})
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodOptions, "/v1/health", nil)
 	request.Header.Set("Origin", "http://localhost:5173")
@@ -109,7 +112,7 @@ func TestCORSAnswersPreflight(t *testing.T) {
 }
 
 func TestRequestIDIsEchoed(t *testing.T) {
-	server := New(testConfig())
+	server := New(testConfig(), Dependencies{})
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/v1/health", nil)
 	request.Header.Set(requestIDHeader, "abc-123")
@@ -143,7 +146,7 @@ func TestRateLimitRejectsBurstBeyondCapacity(t *testing.T) {
 	cfg := testConfig()
 	cfg.RateLimitRPS = 1
 	cfg.RateLimitBurst = 1
-	server := New(cfg)
+	server := New(cfg, Dependencies{})
 
 	recorder := httptest.NewRecorder()
 	server.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/v1/health", nil))
@@ -155,5 +158,97 @@ func TestRateLimitRejectsBurstBeyondCapacity(t *testing.T) {
 	server.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/v1/health", nil))
 	if recorder.Code != http.StatusTooManyRequests {
 		t.Fatalf("second request status = %d, want %d", recorder.Code, http.StatusTooManyRequests)
+	}
+}
+
+// stubVerifier resolves one fixed token.
+type stubVerifier struct {
+	identity *oidc.Identity
+	err      error
+}
+
+func (s *stubVerifier) Resolve(_ context.Context, rawToken string) (*oidc.Identity, error) {
+	if rawToken != "good" {
+		return nil, oidc.ErrInvalidToken
+	}
+	if s.err != nil {
+		return nil, s.err
+	}
+	return s.identity, nil
+}
+
+// stubDirectory answers with one fixed user.
+type stubDirectory struct {
+	user *store.User
+}
+
+func (s *stubDirectory) EnsureUser(_ context.Context, subject, _, _, _ string) (*store.User, error) {
+	return s.user, nil
+}
+
+func TestProtectedRouteRequiresAToken(t *testing.T) {
+	server := New(testConfig(), Dependencies{
+		Verifier:  &stubVerifier{identity: &oidc.Identity{Subject: "ace-subject-1"}},
+		Directory: &stubDirectory{user: &store.User{ID: "user-1", Subject: "ace-subject-1"}},
+	})
+
+	recorder := httptest.NewRecorder()
+	server.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/v1/me", nil))
+
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusUnauthorized)
+	}
+}
+
+func TestProtectedRouteReturnsTheAuthenticatedAccount(t *testing.T) {
+	server := New(testConfig(), Dependencies{
+		Verifier: &stubVerifier{identity: &oidc.Identity{
+			Subject: "ace-subject-1",
+			Email:   "person@example.com",
+			Scopes:  []string{"openid", "profile"},
+		}},
+		Directory: &stubDirectory{user: &store.User{
+			ID:          "user-1",
+			Subject:     "ace-subject-1",
+			Email:       "person@example.com",
+			DisplayName: "Test Person",
+		}},
+	})
+
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodGet, "/v1/me", nil)
+	request.Header.Set("Authorization", "Bearer good")
+	server.Handler().ServeHTTP(recorder, request)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+	var payload MeResponse
+	if err := json.Unmarshal(recorder.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if payload.User.ID != "user-1" {
+		t.Errorf("user id = %q, want user-1", payload.User.ID)
+	}
+	if len(payload.Scopes) != 2 {
+		t.Errorf("scopes = %v, want two scopes", payload.Scopes)
+	}
+}
+
+func TestProtectedRouteReportsAnUnconfiguredDeployment(t *testing.T) {
+	server := New(testConfig(), Dependencies{})
+
+	recorder := httptest.NewRecorder()
+	server.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/v1/me", nil))
+
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusServiceUnavailable)
+	}
+	var envelope httpx.ErrorEnvelope
+	if err := json.Unmarshal(recorder.Body.Bytes(), &envelope); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if envelope.Error.Code != "auth_not_configured" {
+		t.Errorf("code = %q, want auth_not_configured", envelope.Error.Code)
 	}
 }

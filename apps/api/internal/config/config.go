@@ -61,6 +61,9 @@ type Config struct {
 	AceIDClientID string
 	// AceIDRedirectURI is the callback URI registered for Chyme.
 	AceIDRedirectURI string
+	// AceIDAudiences are the audiences accepted on API bearer tokens.
+	// They default to the client identifier when nothing is configured.
+	AceIDAudiences []string
 
 	// SupabaseURL is the project REST endpoint.
 	SupabaseURL string
@@ -96,6 +99,7 @@ func Load() (Config, error) {
 		AceIDIssuer:            strings.TrimRight(getenv("ACE_ID_ISSUER", ""), "/"),
 		AceIDClientID:          getenv("ACE_ID_CLIENT_ID", ""),
 		AceIDRedirectURI:       getenv("ACE_ID_REDIRECT_URI", ""),
+		AceIDAudiences:         splitList(getenv("ACE_ID_AUDIENCE", "")),
 		SupabaseURL:            strings.TrimRight(getenv("SUPABASE_URL", ""), "/"),
 		SupabaseServiceRoleKey: getenv("SUPABASE_SERVICE_ROLE_KEY", ""),
 		MasterKey:              getenv("CHYME_MASTER_KEY", ""),
@@ -123,6 +127,13 @@ func Load() (Config, error) {
 	}
 	if cfg.RateLimitBurst, err = integer("CHYME_RATE_LIMIT_BURST", 40); err != nil {
 		return Config{}, err
+	}
+
+	if len(cfg.AceIDAudiences) == 0 && cfg.AceIDClientID != "" {
+		// A public client authenticates with its own identifier, so the
+		// client id is the audience an Ace ID token carries unless the
+		// operator configures a resource audience explicitly.
+		cfg.AceIDAudiences = []string{cfg.AceIDClientID}
 	}
 
 	if err := cfg.validate(); err != nil {

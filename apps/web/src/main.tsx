@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 
 import './index.css';
 import App from './App';
+import { AuthGate } from './auth/AuthGate';
 import { ChymeThemeProvider } from './theme/ThemeRoot';
 
 const container = document.getElementById('root');
@@ -13,7 +14,9 @@ if (!container) {
 createRoot(container).render(
   <StrictMode>
     <ChymeThemeProvider>
-      <App />
+      <AuthGate>
+        <App />
+      </AuthGate>
     </ChymeThemeProvider>
   </StrictMode>,
 );

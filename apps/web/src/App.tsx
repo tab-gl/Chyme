@@ -22,9 +22,10 @@ import { KeyIcon } from '@solar-icons/react/bold/key';
 import { ServerIcon } from '@solar-icons/react/bold/server';
 import { ShieldCheckIcon } from '@solar-icons/react/bold/shield-check';
 
+import { AccountPanel } from './components/AccountPanel';
 import { BackendStatus } from './components/BackendStatus';
 import { ThemeModeToggle } from './components/ThemeModeToggle';
-import { ChymeWordmark } from './brand/ChymeWordmark';
+import { ChymeLogo, ChymeWordmark } from './brand/ChymeWordmark';
 
 const MODULES = [
   {
@@ -64,7 +65,13 @@ export default function App() {
         <SideNav
           collapsible
           resizable={{ defaultWidth: 280, minWidth: 220, maxWidth: 380 }}
-          header={<SideNavHeading heading="Chyme" subheading="BYOK AI infrastructure" />}
+          header={
+            <SideNavHeading
+              heading="Chyme"
+              icon={<ChymeLogo height={22} alt="" />}
+              subheading="BYOK AI infrastructure"
+            />
+          }
           footer={
             <SideNavSection title="Appearance" isHeaderHidden>
               <ThemeModeToggle />
@@ -86,11 +93,7 @@ export default function App() {
           </SideNavSection>
           <Divider />
           <SideNavSection title="Account" isHeaderHidden>
-            <SideNavItem
-              label="Sign in with Ace ID"
-              icon={<FingerprintIcon size={20} aria-hidden />}
-              href="#"
-            />
+            <AccountPanel />
           </SideNavSection>
         </SideNav>
       }
@@ -104,7 +107,7 @@ export default function App() {
               <VStack gap={2}>
                 <HStack gap={3} vAlign="center">
                   <ChymeWordmark isMarkOnly />
-                  <Badge variant="neutral" label="Phase 1 · Foundation" />
+                  <Badge variant="neutral" label="Phase 2 · Identity" />
                 </HStack>
                 <Heading level={1} type="display-1">
                   Your keys. One interface.
