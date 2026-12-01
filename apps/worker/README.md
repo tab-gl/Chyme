@@ -31,6 +31,10 @@ Secret:
 
 Set secrets with `npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY`. Do not commit secret values.
 
+## Supabase Free keepalive
+
+A Cloudflare Cron Trigger runs every six hours and makes a read-only request to the Chyme `users` table. This can help keep a Supabase Free project from being paused for inactivity, but Supabase does not guarantee that synthetic activity will prevent pausing. The keepalive only runs after `SUPABASE_SERVICE_ROLE_KEY` is configured.
+
 ## Local development
 
 Run `npx wrangler dev` from this directory. The frontend's Vite proxy can still target a local Go API with `CHYME_API_PROXY=http://localhost:8080`.

@@ -4,6 +4,9 @@
   "main": "index.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
+  "triggers": {
+    "crons": ["0 */6 * * *"]
+  },
   "routes": [
     {
       "pattern": "api.chyme.ace-base.cc",

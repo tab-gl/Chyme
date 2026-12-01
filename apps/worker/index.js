@@ -373,6 +373,32 @@ function modelResponse() {
 }
 
 export default {
+  async scheduled(controller, env) {
+    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+      console.warn(JSON.stringify({ message: "Supabase keepalive skipped: service secret is not configured" }));
+      return;
+    }
+    try {
+      const url = new URL("/rest/v1/users?select=id&limit=1", env.SUPABASE_URL);
+      const response = await fetch(url.toString(), {
+        headers: {
+          apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+          Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY,
+          Accept: "application/json",
+        },
+      });
+      if (!response.ok) {
+        console.error(JSON.stringify({ message: "Supabase keepalive failed", status: response.status }));
+        return;
+      }
+      console.log(JSON.stringify({ message: "Supabase keepalive succeeded", cron: controller.cron }));
+    } catch (error) {
+      console.error(JSON.stringify({
+        message: "Supabase keepalive failed",
+        error: error instanceof Error ? error.message : "unknown_error",
+      }));
+    }
+  },
   async fetch(request, env) {
     const requestId = crypto.randomUUID();
     const startedAt = Date.now();
