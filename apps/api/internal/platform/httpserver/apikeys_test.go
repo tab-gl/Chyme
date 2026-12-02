@@ -172,7 +172,7 @@ func TestCreateAPIKeyIssuesOnceAndStoresOnlyTheHash(t *testing.T) {
 	server, keyring := newAPIKeyTestServer(t, stub)
 
 	expires := time.Now().UTC().Add(24 * time.Hour).Format(time.RFC3339)
-	recorder := doRequest(t, server, http.MethodPost, "/v1/apikeys", "ace-token", map[string]any{
+	recorder := doRequest(t, server, http.MethodPost, "/v1/apikeys", "good", map[string]any{
 		"name":       "ci",
 		"scopes":     []string{"vault:read", "vault:read", " Tools "},
 		"expires_at": expires,
@@ -243,7 +243,7 @@ func TestCreateAPIKeyRejectsBadInput(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			recorder := doRequest(t, server, http.MethodPost, "/v1/apikeys", "ace-token", body)
+			recorder := doRequest(t, server, http.MethodPost, "/v1/apikeys", "good", body)
 			if recorder.Code != http.StatusBadRequest {
 				t.Errorf("status = %d, want %d; body = %s", recorder.Code, http.StatusBadRequest, recorder.Body.String())
 			}
@@ -255,9 +255,9 @@ func TestListAPIKeysNeverSerializesTheHash(t *testing.T) {
 	stub := newAPIKeysStub(t)
 	server, _ := newAPIKeyTestServer(t, stub)
 
-	doRequest(t, server, http.MethodPost, "/v1/apikeys", "ace-token", map[string]any{"name": "ci"})
+	doRequest(t, server, http.MethodPost, "/v1/apikeys", "good", map[string]any{"name": "ci"})
 
-	recorder := doRequest(t, server, http.MethodGet, "/v1/apikeys", "ace-token", nil)
+	recorder := doRequest(t, server, http.MethodGet, "/v1/apikeys", "good", nil)
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
 	}
@@ -274,7 +274,7 @@ func TestDeleteAPIKeyAnswersNotFoundForAnotherDeveloper(t *testing.T) {
 	stub.revokeReturnsRow = false // PATCH returns no row, as it does for a foreign id
 	server, _ := newAPIKeyTestServer(t, stub)
 
-	recorder := doRequest(t, server, http.MethodDelete, "/v1/apikeys/foreign", "ace-token", nil)
+	recorder := doRequest(t, server, http.MethodDelete, "/v1/apikeys/foreign", "good", nil)
 	if recorder.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want %d; body = %s", recorder.Code, http.StatusNotFound, recorder.Body.String())
 	}
@@ -287,7 +287,7 @@ func TestDeleteAPIKeyRevokes(t *testing.T) {
 	stub := newAPIKeysStub(t)
 	server, _ := newAPIKeyTestServer(t, stub)
 
-	recorder := doRequest(t, server, http.MethodDelete, "/v1/apikeys/00000000-0000-0000-0000-0000000000a1", "ace-token", nil)
+	recorder := doRequest(t, server, http.MethodDelete, "/v1/apikeys/00000000-0000-0000-0000-0000000000a1", "good", nil)
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", recorder.Code, http.StatusOK, recorder.Body.String())
 	}
@@ -300,7 +300,7 @@ func TestDeveloperKeyAuthenticatesAProtectedRoute(t *testing.T) {
 	stub := newAPIKeysStub(t)
 	server, _ := newAPIKeyTestServer(t, stub)
 
-	issued := doRequest(t, server, http.MethodPost, "/v1/apikeys", "ace-token", map[string]any{"name": "ci"})
+	issued := doRequest(t, server, http.MethodPost, "/v1/apikeys", "good", map[string]any{"name": "ci"})
 	var created struct {
 		Key string `json:"key"`
 	}
