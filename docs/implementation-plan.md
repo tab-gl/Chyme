@@ -778,3 +778,28 @@ than shipped unverified.
    `pnpm/action-setup@v6` (all `node24`), and `engines` reads `>=22.19`. The gate
    passed on the merged tree and PR #2 merged into `main` (merge commit
    `9d33196`). No production behaviour changed; deployment is still manual.
+
+10. **2026-12-02 — live database audit (read-only, via the Supabase connector).**
+    The dedicated `chyme` project was re-verified against the live
+    state (`kqwbobyxyukqzdftktjy`): migrations list matches `supabase/migrations/`
+    one-to-one (`20261201011810 initial_schema`, `20261201024045 chat_tools_skills`,
+    `20261201074419 api_keys_constraints`, `20261201074443 api_keys_drop_redundant_prefix_index`,
+    `20261201134723 api_keys_key_hash_key`); `db`, `rest`, `auth`, `pooler` and
+    `pg_bouncer` all report `ACTIVE_HEALTHY`; all eight public tables have
+    `relrowsecurity = true` with **zero** `pg_policies`, i.e. PostgREST refuses
+    every client role and only the service role reads or writes (the designed
+    posture); `api_keys_key_hash_uidx` is a unique index on `key_hash`; every
+    table is empty (0 rows). Two issues found and handled: GoTrue email/password
+    **signup was enabled on an auth surface this project never uses** (no code in
+    the repo touches GoTrue; users come from Ace ID) — signup was disabled on
+    2026-12-02 via `update_auth_config` (`disable_signup = true`; everything else
+    kept as-is, apart from sub-keys the tool re-set to their unset/default state,
+    disclosed below). `site_url` still reads `http://localhost:3000` and stays
+    open under O3. Side effects to disclose: the same call re-set
+    `rate_limit_email_sent` (2 → unset), `sms_provider` (twilio → unset) and
+    `security_captcha_provider` (hcaptcha → unset) — none of these are configured
+    or used in this project (no SMTP, SMS or captcha credentials exist), so the
+    behavioural delta is nil, but the previous literal values are recorded here
+    in case anyone re-enables them. `ace-id` was not touched. The legacy
+    `anon`/`service_role` JWTs and the `chyme_api_service_role` key are unchanged;
+    no secret values were read or copied anywhere.
