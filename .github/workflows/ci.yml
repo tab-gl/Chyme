@@ -88,8 +88,17 @@ jobs:
       - name: Test httpserver contract
         run: go test -race -v ./internal/platform/httpserver/ -run 'TestContractPathsAnswer'
 
+      # On failure the lines are mirrored as workflow-command annotations,
+      # which remain visible via the checks API when raw logs are not.
       - name: Test httpserver apikeys issue
-        run: go test -race -v ./internal/platform/httpserver/ -run 'TestCreateAPIKeyIssuesOnceAndStoresOnlyTheHash'
+        run: |
+          set +e
+          out="$(go test -race -v ./internal/platform/httpserver/ -run 'TestCreateAPIKeyIssuesOnceAndStoresOnlyTheHash' 2>&1)"
+          code=$?
+          if [ "$code" -ne 0 ]; then
+            printf '%s\n' "$out" | sed 's/%/%25/g' | while IFS= read -r line; do printf '::error title=go test::%s\n' "$line"; done
+            exit "$code"
+          fi
 
       - name: Test httpserver apikeys validate
         run: go test -race -v ./internal/platform/httpserver/ -run 'TestCreateAPIKeyRejectsBadInput'
