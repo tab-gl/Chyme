@@ -1,6 +1,11 @@
 # Chyme — Threat model: the credential path
 
-**Status:** reviewed 2026-12-01 against the implementation in
+**Status:** reviewed 2026-12-02 against the merged implementation. The
+merge with `main` added the pre-existing, hand-written edge runtime in
+`apps/worker` and the Vercel rewrites; those are a separate, unreviewed
+attack surface and are documented in Appendix A, not covered by the
+verification table in §6. The port in `apps/api/src` was reviewed
+2026-12-01 against the implementation in
 `apps/api/src/crypto/envelope.ts`, `apps/api/src/vault/vault.ts`,
 `apps/api/src/store/apikeys.ts`, `apps/api/src/auth/apikeys.ts`, and
 `apps/api/src/middleware/`.
@@ -165,3 +170,35 @@ then retire the old version. Automated re-sealing is **not built yet**.
 | API-key authentication, revocation, expiry | `apps/api/test/apikeys.test.ts` |
 | Identity forgery refusal | `apps/api/test/oidc.test.ts`, `auth_flow` coverage in `apps/api/test/chat.test.ts` |
 | Ledger ownership | `apps/api/test/insights.test.ts` |
+
+## Appendix A — the pre-existing `apps/worker` edge runtime (not covered above)
+
+`main` carries a hand-written JavaScript Worker (`apps/worker/index.js`, ~480
+lines) from before this port. From the repo's own configuration:
+
+- `apps/worker/wrangler.jsonc` names the service `chyme-api`, routes it to the
+  custom domain **`api.chyme.ace-base.cc`**, and schedules a Supabase keepalive
+  (`*/6h`) that authenticates with the **service-role key**.
+- The root `vercel.json` rewrites `/v1/*`, `/healthz`, `/readyz` on the Vercel
+  app to `https://api.chyme.ace-base.cc`.
+
+So the production request path today is: browser → Vercel → edge worker →
+(PostgREST for `/v1/me` only). This appendix records what that path does and
+does **not** provide; it is not, and should not be read as, an endorsement of
+merging the two implementations.
+
+| # | Observation | Consequence |
+| --- | --- | --- |
+| W1 | **A second, hand-written implementation of the OIDC boundary** (discovery, JWKS selection, JWT verification, opaque-token fallback, userinfo). It shares no code or tests with the audited port. | Every clock-skew/`kid`/algorithm-confusion bug class that `apps/api/src/oidc/verifier.ts` defends against must be reasoned about twice. The worker fixes (e.g. `userinfo_endpoint` only required when needed) exist solely in the hand-written copy. |
+| W2 | **`/readyz` returns `{"status":"ready"}` unconditionally** — it never touches the database. | An orchestrator would route traffic to a worker whose database connection is broken. (The port's `/readyz` probes with a 2 s bound and answers `503 not_ready`.) |
+| W3 | **The pricing catalog is baked into the worker as a static copy** (dated 2026-11-30, matching the port's `apps/api/src/pricing/prices.ts`). Nothing in the worker verifies it, and it can silently drift from the port's copy. | The production pricing surface is served from an unpatched duplicate. Refreshing prices requires editing and redeploying the worker, and no test pins the two copies together. |
+| W4 | **No automated tests, no type checking, no lint** — plain JavaScript, not built or gated by CI. | Regressions in the auth path would ship silently. CI added in PR #2 covers `apps/api` and `apps/web` only. |
+| W5 | **Feature set is a strict subset** (`/healthz`, `/readyz`, `/v1/health`, `/v1/version`, `/v1/models`, `/v1/me`); chat, vault, tools, API keys and insights do not exist there. | The owner must decide which implementation serves `api.chyme.ace-base.cc`. Until they do, the deployed edge is not the audited one. |
+| W6 | Rewrites are unconditional (`/v1/:path*`), so even the port's `/v1/chat` would be routed to the worker and 404 there. | Enabling workspace features in production requires either deploying the port to `api.chyme.ace-base.cc` or changing the rewrites. |
+
+**Recommended direction (decision for the owner, not done in this branch):**
+pick one implementation for `api.chyme.ace-base.cc` — deploy the audited port
+and retire `apps/worker`, or explicitly keep the worker as a thin edge and
+document that production chat/vault traffic cannot exist. Either way, delete
+or refresh the worker's catalog before it is relied on, and do not let the
+two `/readyz` semantics diverge silently.
