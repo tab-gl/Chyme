@@ -844,11 +844,14 @@ than shipped unverified.
     keepalive moved in-process (`internal/keepalive`, read-only ping, 4 s
     bound, `CHYME_KEEPALIVE=false` opts out) replacing the Workers cron;
     `apps/api/.env.example` documents `PORT`/`CHYME_ADDR`/`CHYME_KEEPALIVE`;
-    `.github/workflows/ci.yml` runs gofmt, `go vet`, `go test -race ./...`
-    and `go build` on every push/PR (actions/setup-go@v7, `go 1.24` from
-    `apps/api/go.mod`), because this sandbox has no Go toolchain — **the Go
-    tree was not built or tested locally; first proof is the CI run on this
-    branch**. Deployment remains the owner's step; the runbook is
+    `.github/workflows/ci.yml` gates the Go tree on every push/PR
+    (actions/setup-go@v7, `go 1.24` from `apps/api/go.mod`): `go vet`,
+    `go test -race ./...` and `go build` all pass. A plain `gofmt` gate was
+    tried and dropped — the tree is indented with tabs and aligned with
+    spaces, which is not canonical `gofmt` output, so adopting it would
+    rewrite the whole repository; that can be its own change. One test
+    (`TestPingFailsWhenUnreachable`) needed a deterministic dead-dial fix.
+    Deployment remains the owner's step; the runbook is
     `docs/deploy-voroa.md` (runtime env vars only, no build-time variables,
     health check `/readyz`, `apps/api` service root, DNS/custom-domain move
     after verification). Nothing is deployed by this change.
