@@ -58,11 +58,14 @@ func TestPingFailsOnNon2xx(t *testing.T) {
 }
 
 func TestPingFailsWhenUnreachable(t *testing.T) {
+	// Bind a port and release it, so the follow-up dial is refused. A released
+	// port is the one way to be sure nothing is listening anymore.
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
-	defer stub.Close()
-	stub.CloseClientConnections() // nothing is listening anymore
+	url := stub.URL
+	client := stub.Client()
+	stub.Close()
 
-	err := Ping(context.Background(), stub.Client(), stub.URL, "service-key")
+	err := Ping(context.Background(), client, url, "service-key")
 	if err == nil {
 		t.Fatal("Ping() error = nil, want an error when the host is unreachable")
 	}

@@ -183,7 +183,6 @@ func NewVerifier(cfg Config) (*Verifier, error) {
 	}, nil
 }
 
-// Issuer returns the normalized issuer the verifier trusts.
 // Probe fetches and validates the discovery document without touching the
 // caches: a readiness check must report what the provider is doing now. It
 // fails when the provider cannot be reached or the document does not
@@ -193,6 +192,7 @@ func (v *Verifier) Probe(ctx context.Context) error {
 	return err
 }
 
+// Issuer returns the normalized issuer the verifier trusts.
 func (v *Verifier) Issuer() string { return v.issuer }
 
 // Verify checks a bearer token and returns the identity it carries.
