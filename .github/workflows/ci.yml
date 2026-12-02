@@ -79,8 +79,17 @@ jobs:
       - name: go vet
         run: go vet ./...
 
-      - name: Test
-        run: go test -race ./...
+      # Split into scopes so a failure names the suspect package even when
+      # logs are not available to the caller. Auth and HTTP surface are the
+      # paths with the most recent changes.
+      - name: Test (auth + crypto)
+        run: go test -race -v ./internal/auth/ ./internal/crypto/
+
+      - name: Test (httpserver)
+        run: go test -race -v ./internal/platform/httpserver/
+
+      - name: Test (everything else)
+        run: go test -race ./internal/config/ ./internal/oidc/ ./internal/keepalive/ ./internal/pricing/ ./internal/store/ ./internal/vault/ ./internal/chat/ ./internal/providers/ ./internal/version/ ./cmd/...
 
       - name: Build
         run: go build -trimpath -o /tmp/chyme-api ./cmd/chyme-api
