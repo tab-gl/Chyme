@@ -803,3 +803,32 @@ than shipped unverified.
     in case anyone re-enables them. `ace-id` was not touched. The legacy
     `anon`/`service_role` JWTs and the `chyme_api_service_role` key are unchanged;
     no secret values were read or copied anywhere.
+
+11. **2026-12-02 — cutover prepared; production NOT moved yet.** The owner
+    directed the remaining work toward one production backend behind
+    `api.chyme.ace-base.cc`, then O4 automation, with O3 kept separate. Landed
+    on this branch: (a) `/readyz` now verifies the database and the Ace ID
+    discovery document with a 2 s bound, never served from cache, and answers
+    `503 not_ready` (naming the failing dependency) — full coverage in
+    `apps/api/test/readyz.test.ts`; (b) the port now implements the free-tier
+    keepalive as its `scheduled` handler (read-only, 4 s bound, service role,
+    no secrets in logs), so the keepalive survives the runtime change —
+    covered by `apps/api/test/keepalive.test.ts`; (c) `apps/api/wrangler.jsonc`
+    carries the production route (`api.chyme.ace-base.cc`, custom domain), the
+    keepalive cron and production non-secret vars (`CHYME_ENV=production`,
+    `CHYME_PUBLIC_URL`, `CHYME_CORS_ORIGINS=https://chyme.ace-base.cc`,
+    `CHYME_MASTER_KEY_VERSION=v1`, `ACE_ID_ISSUER`, `ACE_ID_CLIENT_ID=chyme-web`,
+    `ACE_ID_REDIRECT_URI`) — the service **secrets** (`CHYME_MASTER_KEY`,
+    `SUPABASE_SERVICE_ROLE_KEY`) are GitHub Actions/dashboard material and are
+    never in git; (d) `apps/worker/` was explicitly scoped for retirement:
+    renamed `chyme-api-legacy`, custom-domain route removed, cron removed,
+    README marked SUPERSEDED — any later deploy from this tree cannot
+    re-claim `api.chyme.ace-base.cc`; (e) `docs/cutover.md` is the owner
+    runbook (login, secrets, deploy, production verification, rollback, post-
+    verification deletion, the O4 hand-off). **The cutover has not happened:**
+    this sandbox has no Cloudflare credentials, no production network path
+    (TLS to `api.chyme.ace-base.cc` is reset here), and the legacy route is
+    still serving the subset. Steps (a)–(e) are branch-local until the owner
+    authenticates and deploys. O4 is deliberately not started — it connects a
+    settled runtime, not the wrong architecture. O3 (the production frontend
+    domain and its callback URI) stays with the owner.

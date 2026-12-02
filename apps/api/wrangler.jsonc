@@ -2,10 +2,36 @@
   "name": "chyme-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  "observability": {
-    "enabled": true,
+  // Production route: api.chyme.ace-base.cc moves to the audited port on the
+  // owner-approved cutover deploy (docs/cutover.md). No custom domain is
+  // claimed by this config until then — `wrangler deploy` is the switch.
+  "routes": [
+    {
+      "pattern": "api.chyme.ace-base.cc",
+      "custom_domain": true,
+    },
+  ],
+  "triggers": {
+    "crons": ["0 */6 * * *"],
   },
   "vars": {
-    "CHYME_ENV": "development",
+    "CHYME_ENV": "production",
+    "CHYME_PUBLIC_URL": "https://api.chyme.ace-base.cc",
+    "CHYME_CORS_ORIGINS": "https://chyme.ace-base.cc",
+    "CHYME_MASTER_KEY_VERSION": "v1",
+    "ACE_ID_ISSUER": "https://identity.ace-base.cc",
+    "ACE_ID_CLIENT_ID": "chyme-web",
+    "ACE_ID_REDIRECT_URI": "https://chyme.ace-base.cc/auth/callback",
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.01,
+    },
   },
 }

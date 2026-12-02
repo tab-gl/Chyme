@@ -79,3 +79,10 @@ Rules:
   editorial headings, Solar icons.
 - The plan and the open requirements live in `docs/implementation-plan.md`.
 <!-- CHYME:END -->
+
+## Deploy
+
+The production backend cutover runbook lives in `docs/cutover.md`. The audited
+Workers port (`apps/api/`) is the only implementation being deployed;
+`apps/worker/` is explicitly scoped legacy awaiting deletion after the
+cutover is verified. No step in this repository deploys itself.

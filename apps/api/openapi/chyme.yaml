@@ -81,13 +81,18 @@ paths:
       security: []
       responses:
         '200':
-          description: The service is ready. `database` reports whether the
-            configured database answers (`ok`), or `unconfigured` when the
-            deployment runs without a database (local development).
+          description: |
+            The service is ready. `database` reports whether the configured
+            database answers (`ok`), or `unconfigured` when the deployment
+            runs without a database (local development). `identity_provider`
+            reports the same for the Ace ID identity provider that every
+            protected route depends on. Both probes run with a 2 second
+            bound and never serve a cached document.
           content:
             application/json:
               schema:
                 type: object
+                required: [status, database, identity_provider]
                 properties:
                   status:
                     type: string
@@ -95,9 +100,14 @@ paths:
                   database:
                     type: string
                     enum: [ok, unconfigured]
+                  identity_provider:
+                    type: string
+                    enum: [ok, unconfigured]
         '503':
-          description: A database is configured but does not answer the
-            bounded readiness probe.
+          description: |
+            A dependency is configured but did not answer the bounded
+            readiness probe. The `not_ready` error message names which one
+            (`database` or `identity_provider`).
           content:
             application/json:
               schema:
