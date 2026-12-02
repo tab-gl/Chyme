@@ -43,23 +43,21 @@ Layout:
   `apps/web/src/theme/chymeTheme.ts`; the compiled theme in `src/theme/generated`
   is committed, so run `pnpm theme:build` after editing the theme and
   `pnpm theme:check` to catch drift.
-- `apps/api` — the backend. The Go service
-  (`github.com/tab-gl/chyme/apps/api`, one dependency: Chi) is retained in
-  tree; the Cloudflare Workers port in `apps/api/src` (TypeScript, Hono) is
-  the active implementation and carries every feature. Do not delete or
-  re-apply changes to the Go tree without explicit direction.
+- `apps/api` — the backend, a single Go service
+  (`github.com/tab-gl/chyme/apps/api`, one dependency: Chi). The former
+  Cloudflare Workers port was removed on 2026-12-02; the Go service is the
+  only implementation.
 - `packages/shared` — the JSON contract both runtimes agree on.
 - `supabase/migrations` — SQL migrations, authored in the repository and
   applied with the Supabase tooling.
 
 Commands:
 - `pnpm dev` — frontend on :5173 (proxies `/v1` to the backend).
-- `pnpm dev:worker` — the Workers port on :8080 (`wrangler dev`; needs
-  `apps/api/.dev.vars`, see `.dev.vars.example`).
-- `make -C apps/api run` — the Go service on :8080.
+- `pnpm dev:api` / `make -C apps/api run` — the Go service on :8080.
 - `pnpm typecheck && pnpm lint && pnpm test && pnpm build` — the whole gate.
-- `pnpm verify` — the gate plus `scripts/check-openapi.mjs` and
-  `scripts/check-contract.mjs` (contract ↔ router conformance).
+- `pnpm verify` — the gate plus `scripts/check-openapi.mjs`. The contract is
+  enforced against the Go router by `apps/api/internal/platform/httpserver/
+  contract_test.go`.
 - CI (`.github/workflows/ci.yml`) runs the gate on pushes and PRs; it uses no
   secrets and deploys nothing.
 
@@ -82,7 +80,10 @@ Rules:
 
 ## Deploy
 
-The production backend cutover runbook lives in `docs/cutover.md`. The audited
-Workers port (`apps/api/`) is the only implementation being deployed;
-`apps/worker/` is explicitly scoped legacy awaiting deletion after the
-cutover is verified. No step in this repository deploys itself.
+`docs/deploy-voroa.md` is the operative production runbook: the Go service in
+`apps/api/` is the backend, conventional HTTP server on Voroa, `PORT`
+injected by the platform, health check `/readyz` (real dependency probes),
+keepalive in-process (`CHYME_KEEPALIVE`). The Cloudflare Workers target and
+`apps/worker/` were removed on 2026-12-02. The production environment on
+Voroa is set by the owner per that runbook. No step in this repository
+deploys itself.

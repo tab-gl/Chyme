@@ -9,6 +9,8 @@ import (
 )
 
 func TestLoadDefaults(t *testing.T) {
+	t.Setenv("PORT", "")
+
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
@@ -137,5 +139,69 @@ func TestLoadRejectsAnActiveVersionWithoutAKey(t *testing.T) {
 
 	if _, err := Load(); err == nil {
 		t.Fatal("Load() error = nil, want a rejection when the active version has no key")
+	}
+}
+
+func TestLoadPrefersPortOverAddr(t *testing.T) {
+	t.Setenv("PORT", "9871")
+	t.Setenv("CHYME_ADDR", ":1234")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Addr != ":9871" {
+		t.Errorf("Addr = %q, want :9871 (PORT wins)", cfg.Addr)
+	}
+}
+
+func TestLoadUsesChymeAddrWhenPortIsUnset(t *testing.T) {
+	t.Setenv("PORT", "")
+	t.Setenv("CHYME_ADDR", ":1234")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Addr != ":1234" {
+		t.Errorf("Addr = %q, want :1234", cfg.Addr)
+	}
+}
+
+func TestLoadAcceptsANonNumericPort(t *testing.T) {
+	// Some platforms pass a full address instead of a bare port.
+	t.Setenv("PORT", "0.0.0.0:9872")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Addr != "0.0.0.0:9872" {
+		t.Errorf("Addr = %q, want 0.0.0.0:9872", cfg.Addr)
+	}
+}
+
+func TestLoadKeepsKeepaliveOnByDefault(t *testing.T) {
+	t.Setenv("PORT", "")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !cfg.Keepalive {
+		t.Error("Keepalive = false, want true by default")
+	}
+}
+
+func TestLoadDisablesKeepalive(t *testing.T) {
+	t.Setenv("PORT", "")
+	t.Setenv("CHYME_KEEPALIVE", "false")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Keepalive {
+		t.Error("Keepalive = true, want false when CHYME_KEEPALIVE=false")
 	}
 }

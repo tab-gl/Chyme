@@ -3,7 +3,9 @@
 package httpserver
 
 import (
+	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -47,6 +49,10 @@ type Dependencies struct {
 	// Database is the Chyme Supabase project. It is nil when no database
 	// is configured, and the routes that need it then report that.
 	Database *store.Supabase
+	// KeyResolver accepts developer API keys as a bearer credential. It is
+	// nil when no key-encryption key is configured, and the developer
+	// keys are then not accepted.
+	KeyResolver auth.APIKeyResolver
 	// Vault holds the provider credentials of a developer.
 	Vault vault.Store
 	// Chat runs the conversation requests.
@@ -85,7 +91,7 @@ func (s *Server) buildRouter() http.Handler {
 	})
 
 	router.Get("/healthz", handleLiveness)
-	router.Get("/readyz", handleReadiness)
+	router.Get("/readyz", s.handleReadiness)
 
 	router.Route("/v1", func(r chi.Router) {
 		r.Get("/health", s.handleHealth)
@@ -93,7 +99,11 @@ func (s *Server) buildRouter() http.Handler {
 		r.Get("/models", s.handleModels)
 
 		if s.deps.Verifier != nil && s.deps.Directory != nil {
-			protected := r.With(auth.Require(s.deps.Verifier, s.deps.Directory))
+			resolvers := []auth.APIKeyResolver{}
+			if s.deps.KeyResolver != nil {
+				resolvers = append(resolvers, s.deps.KeyResolver)
+			}
+			protected := r.With(auth.Require(s.deps.Verifier, s.deps.Directory, resolvers...))
 
 			protected.Get("/me", s.handleMe)
 
@@ -120,8 +130,18 @@ func (s *Server) buildRouter() http.Handler {
 
 			// The usage of the developer.
 			protected.Get("/insights", s.handleInsights)
+
+			// The developer keys of the unified endpoint.
+			protected.Get("/apikeys", s.handleListAPIKeys)
+			protected.Post("/apikeys", s.handleCreateAPIKey)
+			protected.Delete("/apikeys/{id}", s.handleDeleteAPIKey)
 		} else {
-			r.Get("/me", s.handleAuthUnavailable)
+			// The service runs without an identity provider (a local stub).
+			// The protected routes exist and report that authentication is
+			// not configured instead of 404ing, for every method.
+			for _, path := range protectedPaths {
+				r.Handle(path, http.HandlerFunc(s.handleAuthUnavailable))
+			}
 		}
 	})
 
@@ -133,9 +153,78 @@ func handleLiveness(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-// handleReadiness answers the readiness probe.
-func handleReadiness(w http.ResponseWriter, r *http.Request) {
-	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ready"})
+// protectedPaths lists every route that needs an identity. The list is
+// used twice: once to register the routes behind the authentication
+// middleware, and once to stub them when the service runs without one.
+var protectedPaths = []string{
+	"/me",
+	"/chat/completions",
+	"/messages",
+	"/vault/credentials",
+	"/vault/credentials/{id}",
+	"/tools",
+	"/tools/{id}",
+	"/skills",
+	"/skills/{id}",
+	"/insights",
+	"/apikeys",
+	"/apikeys/{id}",
+}
+
+// readinessTimeout bounds every readiness probe.
+const readinessTimeout = 2 * time.Second
+
+// identityProbe is the optional readiness hook the verifier implements.
+type identityProbe interface {
+	Probe(ctx context.Context) error
+}
+
+// handleReadiness answers the readiness probe: the database and the identity
+// provider behind every protected route are both probed with a short bound,
+// and the response names whichever configured dependency is dead. Anything
+// not configured stays ready so local development on the stub keeps working.
+func (s *Server) handleReadiness(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), readinessTimeout)
+	defer cancel()
+
+	database := "unconfigured"
+	if s.deps.Database != nil {
+		database = "ok"
+		if err := s.deps.Database.Probe(ctx); err != nil {
+			database = "unreachable"
+		}
+	}
+
+	identity := "unconfigured"
+	if s.cfg.AceIDIssuer != "" {
+		identity = "ok"
+		verifier, ok := s.deps.Verifier.(identityProbe)
+		if !ok {
+			// An issuer without a wired verifier means every protected
+			// route is dead: the deployment is not ready.
+			identity = "unreachable"
+		} else if err := verifier.Probe(ctx); err != nil {
+			identity = "unreachable"
+		}
+	}
+
+	failing := []string{}
+	if database == "unreachable" {
+		failing = append(failing, "database")
+	}
+	if identity == "unreachable" {
+		failing = append(failing, "identity_provider")
+	}
+	if len(failing) > 0 {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "not_ready",
+			"A required dependency is not reachable: "+strings.Join(failing, ", ")+".")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{
+		"status":             "ready",
+		"database":           database,
+		"identity_provider": identity,
+	})
 }
 
 // HealthResponse is the payload of GET /v1/health.

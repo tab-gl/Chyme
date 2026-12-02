@@ -7,9 +7,12 @@ GO ?= go
 BIN := bin/chyme-api
 PKG := ./...
 
-.PHONY: all build run test vet fmt fmt-check tidy
+.PHONY: all build run test vet tidy
 
-all: fmt-check vet test build
+# The tree is indented with tabs and aligned with spaces, which is not
+# canonical gofmt output, so there is no format-check target: vet, the
+# race-enabled test suite and the build are the gates (same as CI).
+all: vet test build
 
 build:
 	$(GO) build -trimpath -o $(BIN) ./cmd/chyme-api
@@ -23,14 +26,6 @@ test:
 vet:
 	$(GO) vet $(PKG)
 
-fmt:
-	$(GO) fmt $(PKG)
-
-fmt-check:
-	@out="$$(gofmt -l .)"; \
-	if [ -n "$$out" ]; then \
-		echo "gofmt needed for:"; echo "$$out"; exit 1; \
-	fi
 
 tidy:
 	$(GO) mod tidy

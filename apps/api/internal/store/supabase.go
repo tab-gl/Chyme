@@ -101,6 +101,15 @@ func New(options Options) (*Supabase, error) {
 	}, nil
 }
 
+// Probe performs a read-only ping of the PostgREST endpoint and fails on any
+// error. It exists for the readiness probe: a deployment whose database is
+// configured but unreachable is not ready to serve, however healthy the
+// process happens to be.
+func (s *Supabase) Probe(ctx context.Context) error {
+	_, err := s.request(ctx, http.MethodGet, "/rest/v1/users?select=id&limit=1", nil, nil)
+	return err
+}
+
 // EnsureUser returns the Chyme user for an Ace ID subject, creating it on
 // first sight.
 //

@@ -33,7 +33,13 @@ type Config struct {
 	// Environment selects development or production behaviour.
 	Environment Environment
 	// Addr is the TCP address the HTTP server binds to.
+	// Platforms that inject PORT (Voroa, Heroku-style runners) win over
+	// CHYME_ADDR; the default is ":8080".
 	Addr string
+	// Keepalive enables the in-process Supabase free-tier keepalive (a
+	// read-only PostgREST ping every six hours). Disable with
+	// CHYME_KEEPALIVE=false on hosts that provide their own scheduling.
+	Keepalive bool
 	// PublicURL is the externally reachable base URL of the API.
 	PublicURL string
 	// AllowedOrigins are the browser origins allowed to call the API.
@@ -93,6 +99,23 @@ type Config struct {
 // no key-encryption key is configured.
 var ErrMissingMasterKey = errors.New("chyme: master key is required")
 
+// listenAddr resolves the TCP address to bind to.
+//
+// Voroa (and Heroku-style runners generally) inject the port to listen on as
+// PORT, so PORT wins when it is set: a bare number becomes ":PORT", while a
+// full "host:port" is used verbatim. CHYME_ADDR is the local-development
+// override otherwise, and the default is ":8080".
+func listenAddr() string {
+	apiPort := strings.TrimSpace(os.Getenv("PORT"))
+	if apiPort == "" {
+		return getenv("CHYME_ADDR", ":8080")
+	}
+	if number, err := strconv.Atoi(apiPort); err == nil && number > 0 && number <= 65535 {
+		return ":" + apiPort
+	}
+	return apiPort
+}
+
 // Load reads the configuration from the environment and validates it.
 //
 // Only the values that Phase 1 depends on are required; the remaining ones
@@ -101,7 +124,8 @@ var ErrMissingMasterKey = errors.New("chyme: master key is required")
 func Load() (Config, error) {
 	cfg := Config{
 		Environment:               Environment(getenv("CHYME_ENV", string(EnvironmentDevelopment))),
-		Addr:                      getenv("CHYME_ADDR", ":8080"),
+		Addr:                      listenAddr(),
+		Keepalive:                 getenvBool("CHYME_KEEPALIVE", true),
 		PublicURL:                 getenv("CHYME_PUBLIC_URL", "http://localhost:8080"),
 		AllowedOrigins:            splitList(getenv("CHYME_CORS_ORIGINS", "http://localhost:5173")),
 		LogLevel:                  strings.ToLower(getenv("CHYME_LOG_LEVEL", "info")),

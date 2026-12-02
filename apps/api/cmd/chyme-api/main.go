@@ -11,9 +11,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/tab-gl/chyme/apps/api/internal/auth"
 	"github.com/tab-gl/chyme/apps/api/internal/chat"
 	"github.com/tab-gl/chyme/apps/api/internal/config"
 	"github.com/tab-gl/chyme/apps/api/internal/crypto"
+	"github.com/tab-gl/chyme/apps/api/internal/keepalive"
 	"github.com/tab-gl/chyme/apps/api/internal/oidc"
 	"github.com/tab-gl/chyme/apps/api/internal/platform/httpserver"
 	"github.com/tab-gl/chyme/apps/api/internal/pricing"
@@ -44,6 +46,18 @@ func run() error {
 	}
 
 	server := httpserver.New(cfg, deps)
+
+	if cfg.Keepalive {
+		if cfg.SupabaseURL == "" || cfg.SupabaseServiceRoleKey == "" {
+			slog.Warn("chyme: keepalive enabled but supabase is not configured; skipping")
+		} else {
+			keepaliveCtx, stopKeepalive := context.WithCancel(context.Background())
+			defer stopKeepalive()
+			go keepalive.Run(keepaliveCtx, keepalive.Interval, cfg.SupabaseURL, cfg.SupabaseServiceRoleKey, slog.Default())
+			slog.Info("chyme: supabase keepalive scheduled", "interval", keepalive.Interval.String())
+		}
+	}
+
 	httpServer := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           server.Handler(),
@@ -152,8 +166,10 @@ func buildDependencies(cfg config.Config) (httpserver.Dependencies, error) {
 			return deps, err
 		}
 		deps.Keyring = keyring
+		deps.KeyResolver = auth.NewKeyResolver(keyring, directory)
 		slog.Info("chyme: credential encryption is enabled",
 			"active_key_version", keyring.ActiveVersion())
+		slog.Info("chyme: developer API keys are accepted as bearer credentials")
 
 		credentialStore, err := vault.NewPostgres(directory, keyring)
 		if err != nil {

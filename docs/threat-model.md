@@ -1,14 +1,14 @@
 # Chyme — Threat model: the credential path
 
-**Status:** reviewed 2026-12-02 against the merged implementation. The
-merge with `main` added the pre-existing, hand-written edge runtime in
-`apps/worker` and the Vercel rewrites; those are a separate, unreviewed
-attack surface and are documented in Appendix A, not covered by the
-verification table in §6. The port in `apps/api/src` was reviewed
-2026-12-01 against the implementation in
-`apps/api/src/crypto/envelope.ts`, `apps/api/src/vault/vault.ts`,
-`apps/api/src/store/apikeys.ts`, `apps/api/src/auth/apikeys.ts`, and
-`apps/api/src/middleware/`.
+**Status:** reviewed 2026-12-02 against the Go implementation. Appendix A is
+now historical: the edge runtime it documents was removed from the
+repository on 2026-12-02 as part of the Voroa migration (the hosted
+`chyme-api-legacy` service on Cloudflare may still exist until the owner
+retires it). The implementation that is reviewed and that ships is the Go
+service in `apps/api` (`internal/crypto/envelope.go`,
+`internal/auth/`, `internal/store/`, `internal/oidc/`) — it carries the same
+design the TypeScript port had, plus the developer-key path (`/v1/apikeys`)
+that was ported before the port itself was retired.
 **Scope:** how a developer's provider credentials get into Chyme, how they are
 stored, how they are used, and how developer API keys are issued and spent.
 Anything outside this path (the landing page, the marketing site, the pricing
@@ -24,7 +24,7 @@ authentication middleware — read this before you do.
 | --- | --- | --- |
 | Provider credentials (BYOK keys) | Supabase `provider_credentials`, sealed | Ability to spend the developer's own provider quota |
 | Developer API keys (`chyme_live_…`) | Shown once at creation; only an HMAC-SHA256 hash is stored in `api_keys.key_hash` | Ability to act as the developer against Chyme |
-| Key-encryption keys (KEKs, versioned) | Worker/environment secrets (`CHYME_API_KEK` and siblings) | The one input missing after a database dump |
+| Key-encryption keys (KEKs, versioned) | Server environment (`CHYME_MASTER_KEY` and the rotation ring) | The one input missing after a database dump |
 | Verified identity claims (`sub`, `email`) | Transient, in memory | Ability to impersonate the developer against the API |
 | The usage ledger (`request_logs`) | Supabase `request_logs` | Reveals usage patterns; contains **no** secrets |
 | Ace ID tokens presented by the browser | In memory on the client | Bearer access as that Ace ID subject until expiry |
@@ -196,15 +196,16 @@ merging the two implementations.
 | W5 | **Feature set is a strict subset** (`/healthz`, `/readyz`, `/v1/health`, `/v1/version`, `/v1/models`, `/v1/me`); chat, vault, tools, API keys and insights do not exist there. | The owner must decide which implementation serves `api.chyme.ace-base.cc`. Until they do, the deployed edge is not the audited one. |
 | W6 | Rewrites are unconditional (`/v1/:path*`), so even the port's `/v1/chat` would be routed to the worker and 404 there. | Enabling workspace features in production requires either deploying the port to `api.chyme.ace-base.cc` or changing the rewrites. |
 
-**Cutover state (2026-12-02):** the owner chose the cutover. The port in
-`apps/api/` now carries the production route configuration and the free-tier
-keepalive as its `scheduled` handler; its `/readyz` verifies database and
-Ace ID discovery with a 2 s bound and never serves cache. `apps/worker/` has
-been explicitly scoped for retirement — renamed `chyme-api-legacy`, custom
-domain removed, cron removed, README marked SUPERSEDED — so re-deploying it
-from this tree cannot re-claim the domain and no two implementations can
-quietly diverge. The move itself is an owner-approved `wrangler deploy`
-(this branch cannot deploy: it holds no Cloudflare credentials). Until that
-deploy is verified, production is exactly as risky as W1–W6 describe: the
-edge subset serves `/v1/*`. Deleting `apps/worker/` and the legacy service
-is a post-verification step. Steps and checks: `docs/cutover.md`.
+**Cutover state (2026-12-02, updated):** the owner chose the Voroa target — a
+conventional Go HTTP server — instead of the Cloudflare path. The Go service
+is adapted (`PORT` honoured, `/readyz` probes database and Ace ID discovery
+with a 2 s bound, keepalive in-process), and the Workers code is **gone from
+the repository**: `apps/api/src`, `apps/api/test`, `apps/worker`, the
+wrangler configuration and the `.dev.vars` example were all deleted. The
+production hostname `api.chyme.ace-base.cc` is still served by the legacy
+Cloudflare edge service until the owner moves the domain — see
+`docs/deploy-voroa.md`. The W1–W6 observations therefore continue to
+describe the *deployed* edge until the domain moves; they no longer describe
+anything in this repository, and the appendix is kept only so the risk that
+still exists in production is written down honestly. The legacy service
+remains the owner's to delete (`wrangler delete chyme-api-legacy`).
