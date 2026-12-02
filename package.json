@@ -6,7 +6,7 @@
   "license": "MIT",
   "packageManager": "pnpm@10.34.9",
   "engines": {
-    "node": ">=20.19"
+    "node": ">=22.19"
   },
   "scripts": {
     "dev": "pnpm --filter @chyme/web dev",
