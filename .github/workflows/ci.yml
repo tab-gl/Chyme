@@ -85,13 +85,13 @@ jobs:
       - name: Test (auth + crypto)
         run: go test -race -v ./internal/auth/ ./internal/crypto/
 
-      - name: Test (httpserver: contract)
+      - name: Test httpserver contract
         run: go test -race -v ./internal/platform/httpserver/ -run 'TestContractPathsAnswer'
 
-      - name: Test (httpserver: apikeys)
+      - name: Test httpserver apikeys
         run: go test -race -v ./internal/platform/httpserver/ -run 'TestCreateAPIKey|TestListAPIKey|TestDeleteAPIKey|TestDeveloperKey'
 
-      - name: Test (httpserver: everything)
+      - name: Test httpserver full suite
         run: go test -race -v ./internal/platform/httpserver/
 
       - name: Test (everything else)
