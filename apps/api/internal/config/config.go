@@ -99,11 +99,6 @@ type Config struct {
 // no key-encryption key is configured.
 var ErrMissingMasterKey = errors.New("chyme: master key is required")
 
-// Load reads the configuration from the environment and validates it.
-//
-// Only the values that Phase 1 depends on are required; the remaining ones
-// are validated when present so a typo fails at boot instead of at the first
-// request that needs them.
 // listenAddr resolves the TCP address to bind to.
 //
 // Voroa (and Heroku-style runners generally) inject the port to listen on as
@@ -121,6 +116,11 @@ func listenAddr() string {
 	return apiPort
 }
 
+// Load reads the configuration from the environment and validates it.
+//
+// Only the values that Phase 1 depends on are required; the remaining ones
+// are validated when present so a typo fails at boot instead of at the first
+// request that needs them.
 func Load() (Config, error) {
 	cfg := Config{
 		Environment:               Environment(getenv("CHYME_ENV", string(EnvironmentDevelopment))),
