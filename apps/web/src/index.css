@@ -15,7 +15,7 @@
 @import '@astryxdesign/core/reset.css';
 @import '@astryxdesign/core/astryx.css';
 
-/* Chyme — the built "Milk and Marigold" theme. */
+/* Chyme — the built theme (milk surfaces, logo-orange accent). */
 @import './theme/generated/chyme.css';
 
 /* Astryx tokens bridged into Tailwind utilities (bg-surface, text-primary…). */
@@ -33,11 +33,23 @@
 @import '@fontsource/figtree/600.css';
 @import '@fontsource/figtree/700.css';
 @import '@fontsource/instrument-serif/400.css';
+@import '@fontsource/instrument-serif/400-italic.css';
 
 html,
 body,
 #root {
   height: 100%;
+}
+
+/*
+ * The editorial face, used for one accent line in the hero headline.
+ * Instrument Serif ships at 400 only — never synthesise a bold from it.
+ */
+.font-editorial {
+  font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
 }
 
 body {
@@ -71,6 +83,27 @@ body {
   }
   to {
     transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes chyme-line-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes chyme-caret-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
   }
 }
 

@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach } from 'vitest';
+import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
 import App from './App';
@@ -10,7 +10,14 @@ import { ChymeThemeProvider } from './theme/ThemeRoot';
  */
 describe('App', () => {
   beforeEach(() => {
+    // The smoke tests cover the unconfigured build; the configured build
+    // mounts the Ace ID provider and is covered by the auth unit tests.
+    vi.stubEnv('VITE_ACE_ID_CLIENT_ID', '');
     window.history.replaceState({}, '', '/');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('renders the landing page at the root', () => {
@@ -28,7 +35,7 @@ describe('App', () => {
     expect(screen.getAllByText('Open the workspace').length).toBeGreaterThan(0);
   });
 
-  it('renders the workspace shell at the workspace route', () => {
+  it('renders the workspace shell at the workspace route', async () => {
     window.history.replaceState({}, '', '/app');
 
     render(
@@ -37,8 +44,19 @@ describe('App', () => {
       </ChymeThemeProvider>,
     );
 
-    expect(screen.getByText('Your keys. One interface.')).toBeDefined();
-    expect(screen.getAllByText('Chyme API').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Chyme Vault').length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Overview')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Chyme Vault')).length).toBeGreaterThan(0);
+  });
+
+  it('renders the tools and skills page at its route', async () => {
+    window.history.replaceState({}, '', '/app/tools');
+
+    render(
+      <ChymeThemeProvider>
+        <App />
+      </ChymeThemeProvider>,
+    );
+
+    expect((await screen.findAllByText('Tools & skills')).length).toBeGreaterThan(0);
   });
 });

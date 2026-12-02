@@ -14,6 +14,17 @@ export const ACE_ID_ISSUER = import.meta.env.VITE_ACE_ID_ISSUER ?? 'https://iden
 /** The public client id registered for Chyme in Ace ID. */
 export const ACE_ID_CLIENT_ID = import.meta.env.VITE_ACE_ID_CLIENT_ID ?? '';
 
+/**
+ * Read the configured client id at call time.
+ *
+ * The module constant above is a snapshot taken when the module loads; the
+ * functions below read the environment again so the decision always reflects
+ * the current configuration (and tests can stub it deterministically).
+ */
+function configuredClientId(): string {
+  return (import.meta.env.VITE_ACE_ID_CLIENT_ID ?? '').trim();
+}
+
 /** The callback path registered for Chyme. */
 export const ACE_ID_REDIRECT_PATH = import.meta.env.VITE_ACE_ID_REDIRECT_PATH ?? '/auth/callback';
 
@@ -37,7 +48,7 @@ export function aceIdRedirectUri(): string {
  * endpoints answer, and the sign-in control explains what is missing.
  */
 export function isAceIdConfigured(): boolean {
-  return ACE_ID_CLIENT_ID.trim().length > 0;
+  return configuredClientId().length > 0;
 }
 
 /**
@@ -49,7 +60,7 @@ export function isAceIdConfigured(): boolean {
 export function createAceIdClient(): AID {
   return new AID({
     issuer: ACE_ID_ISSUER,
-    clientId: ACE_ID_CLIENT_ID,
+    clientId: configuredClientId(),
     redirectUri: aceIdRedirectUri(),
     scope: ACE_ID_SCOPE,
     // The session survives a reload, so a developer who signs in is not asked

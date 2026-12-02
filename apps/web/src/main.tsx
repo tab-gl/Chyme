@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
 import { AuthGate } from './auth/AuthGate';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { ChymeThemeProvider } from './theme/ThemeRoot';
 
 const container = document.getElementById('root');
@@ -14,9 +15,11 @@ if (!container) {
 createRoot(container).render(
   <StrictMode>
     <ChymeThemeProvider>
-      <AuthGate>
-        <App />
-      </AuthGate>
+      <ErrorBoundary>
+        <AuthGate>
+          <App />
+        </AuthGate>
+      </ErrorBoundary>
     </ChymeThemeProvider>
   </StrictMode>,
 );

@@ -13,6 +13,7 @@ import { GpuBackdrop } from '../animation/gpu/GpuBackdrop';
 import { TextReveal, RevealGroup, RevealItem } from '../animation/TextReveal';
 import { cn } from '../lib/cn';
 import { Marquee } from '../components/vendor/Marquee';
+import { HeroConsole } from './HeroConsole';
 import { PROVIDERS } from './providers';
 
 interface HeroProps {
@@ -50,11 +51,15 @@ export function Hero({ onOpenWorkspace }: HeroProps) {
             Bring your own keys — every provider, one endpoint
           </motion.div>
 
-          <h1 className="text-balance text-4xl font-bold leading-[1.08] tracking-tight text-[var(--color-text-primary)] sm:text-6xl">
+          <h1 className="text-balance text-4xl font-bold leading-[1.05] tracking-tight text-[var(--color-text-primary)] sm:text-6xl">
             <TextReveal as="span" className="block">
               Every model you can reach.
             </TextReveal>
-            <TextReveal as="span" className="block text-[var(--color-text-accent)]" delay={0.28}>
+            <TextReveal
+              as="span"
+              className="font-editorial block text-[var(--color-text-accent)]"
+              delay={0.28}
+            >
               One key that never leaves.
             </TextReveal>
           </h1>
@@ -86,7 +91,11 @@ export function Hero({ onOpenWorkspace }: HeroProps) {
           </RevealGroup>
         </div>
 
-        <div className="mt-16 sm:mt-20">
+        <div className="mt-12 sm:mt-14">
+          <HeroConsole />
+        </div>
+
+        <div className="mt-14 sm:mt-16">
           <p className="mb-4 text-center text-xs font-medium uppercase tracking-[0.18em] text-[var(--color-text-disabled)]">
             Works with the providers you already use
           </p>
@@ -144,7 +153,7 @@ function MagneticButton({ children, onClick }: { children: React.ReactNode; onCl
       className={cn(
         'group relative inline-flex items-center justify-center overflow-hidden rounded-full',
         'border border-[var(--color-border-emphasized)] bg-[var(--color-accent)] px-6 py-3',
-        'text-sm font-semibold text-[var(--color-on-dark)]',
+        'text-sm font-semibold text-[var(--color-on-accent)]',
         'transition-[transform,box-shadow] duration-200 will-change-transform',
         'hover:shadow-[0_16px_36px_-16px_rgba(0,0,0,0.45)]',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]',

@@ -7,6 +7,7 @@
 
 import { RevealGroup, RevealItem } from '../animation/TextReveal';
 import { cn } from '../lib/cn';
+import { Eyebrow } from './SectionHeading';
 
 const STEPS = [
   {
@@ -33,9 +34,7 @@ export function HowItWorks() {
   return (
     <section className="relative mx-auto w-full max-w-6xl px-5 py-24 sm:py-28">
       <div className="mx-auto max-w-2xl text-center">
-        <span className="inline-flex items-center rounded-full border border-[var(--color-border)] px-2.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">
-          How it works
-        </span>
+        <Eyebrow>How it works</Eyebrow>
         <h2 className="mt-4 text-balance text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">
           Three steps, and none of them is plumbing.
         </h2>

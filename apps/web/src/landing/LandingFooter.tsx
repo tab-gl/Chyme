@@ -4,12 +4,17 @@
 
 import { ChymeWordmark } from '../brand/ChymeWordmark';
 
+import type { AppRoute } from '../app/router';
+
 interface LandingFooterProps {
-  /** onOpenWorkspace moves to the workspace. */
-  onOpenWorkspace: () => void;
+  /** onOpenWorkspace moves to the workspace, optionally onto a given page. */
+  onOpenWorkspace: (path?: AppRoute) => void;
 }
 
-const LINKS = [
+const LINKS: ReadonlyArray<{
+  title: string;
+  items: ReadonlyArray<{ label: string; href: string; external?: boolean }>;
+}> = [
   {
     title: 'Product',
     items: [
@@ -22,12 +27,16 @@ const LINKS = [
     title: 'Workspace',
     items: [
       { label: 'Overview', href: '/app' },
-      { label: 'Chat', href: '/app' },
-      { label: 'Vault', href: '/app' },
-      { label: 'Insights', href: '/app' },
+      { label: 'Chat', href: '/app/chat' },
+      { label: 'Vault', href: '/app/vault' },
+      { label: 'Insights', href: '/app/insights' },
     ],
   },
-];
+  {
+    title: 'Project',
+    items: [{ label: 'GitHub', href: 'https://github.com/tab-gl/chyme', external: true }],
+  },
+] as const;
 
 /**
  * LandingFooter closes the landing page.
@@ -56,10 +65,13 @@ export function LandingFooter({ onOpenWorkspace }: LandingFooterProps) {
                     <li key={`${column.title}-${item.label}`}>
                       <a
                         href={item.href}
+                        {...('external' in item && item.external
+                          ? { target: '_blank', rel: 'noreferrer' }
+                          : {})}
                         onClick={(event) => {
                           if (item.href.startsWith('/')) {
                             event.preventDefault();
-                            onOpenWorkspace();
+                            onOpenWorkspace(item.href as AppRoute);
                           }
                         }}
                         className="text-sm text-[var(--color-text-secondary)] transition-colors duration-200 hover:text-[var(--color-text-primary)]"

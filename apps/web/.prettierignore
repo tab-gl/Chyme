@@ -3,3 +3,8 @@ dist
 build
 coverage
 src/theme/generated
+node_modules
+dist
+build
+coverage
+.wrangler
