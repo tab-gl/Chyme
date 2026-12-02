@@ -88,8 +88,11 @@ jobs:
       - name: Test httpserver contract
         run: go test -race -v ./internal/platform/httpserver/ -run 'TestContractPathsAnswer'
 
-      - name: Test httpserver apikeys
-        run: go test -race -v ./internal/platform/httpserver/ -run 'TestCreateAPIKey|TestListAPIKey|TestDeleteAPIKey|TestDeveloperKey'
+      - name: Test httpserver apikeys create
+        run: go test -race -v ./internal/platform/httpserver/ -run 'TestCreateAPIKey'
+
+      - name: Test httpserver apikeys rest
+        run: go test -race -v ./internal/platform/httpserver/ -run 'TestListAPIKey|TestDeleteAPIKey|TestDeveloperKey'
 
       - name: Test httpserver full suite
         run: go test -race -v ./internal/platform/httpserver/
