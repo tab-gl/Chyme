@@ -8,6 +8,7 @@
  */
 
 import { createApp, type AppEnv } from './app';
+import { runKeepalive } from './keepalive';
 import type { Bindings } from './env';
 
 interface CacheEntry {
@@ -28,5 +29,11 @@ export default {
   async fetch(request: Request, env: Bindings, ctx: ExecutionContext): Promise<Response> {
     const app = getApp(env);
     return app.fetch(request, env, ctx);
+  },
+  // Free-tier keepalive, mirroring the edge runtime this service replaces.
+  async scheduled(controller: ScheduledController, env: Bindings): Promise<void> {
+    // eslint-disable-next-line no-console -- keeps the cron visible in the Worker logs.
+    console.log(JSON.stringify({ msg: 'chyme: keepalive tick', cron: controller.cron }));
+    await runKeepalive(env);
   },
 } satisfies ExportedHandler<Bindings, AppEnv>;

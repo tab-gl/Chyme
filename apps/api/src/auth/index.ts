@@ -30,6 +30,8 @@ export const DeveloperKeyPrefix = 'chyme_live_';
 
 export interface TokenResolver {
   resolve(rawToken: string): Promise<Identity>;
+  /** Optional readiness hook: reports whether the identity provider answers. */
+  probe?(timeoutMs?: number): Promise<void>;
 }
 
 export interface Directory {

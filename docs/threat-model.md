@@ -196,9 +196,15 @@ merging the two implementations.
 | W5 | **Feature set is a strict subset** (`/healthz`, `/readyz`, `/v1/health`, `/v1/version`, `/v1/models`, `/v1/me`); chat, vault, tools, API keys and insights do not exist there. | The owner must decide which implementation serves `api.chyme.ace-base.cc`. Until they do, the deployed edge is not the audited one. |
 | W6 | Rewrites are unconditional (`/v1/:path*`), so even the port's `/v1/chat` would be routed to the worker and 404 there. | Enabling workspace features in production requires either deploying the port to `api.chyme.ace-base.cc` or changing the rewrites. |
 
-**Recommended direction (decision for the owner, not done in this branch):**
-pick one implementation for `api.chyme.ace-base.cc` — deploy the audited port
-and retire `apps/worker`, or explicitly keep the worker as a thin edge and
-document that production chat/vault traffic cannot exist. Either way, delete
-or refresh the worker's catalog before it is relied on, and do not let the
-two `/readyz` semantics diverge silently.
+**Cutover state (2026-12-02):** the owner chose the cutover. The port in
+`apps/api/` now carries the production route configuration and the free-tier
+keepalive as its `scheduled` handler; its `/readyz` verifies database and
+Ace ID discovery with a 2 s bound and never serves cache. `apps/worker/` has
+been explicitly scoped for retirement — renamed `chyme-api-legacy`, custom
+domain removed, cron removed, README marked SUPERSEDED — so re-deploying it
+from this tree cannot re-claim the domain and no two implementations can
+quietly diverge. The move itself is an owner-approved `wrangler deploy`
+(this branch cannot deploy: it holds no Cloudflare credentials). Until that
+deploy is verified, production is exactly as risky as W1–W6 describe: the
+edge subset serves `/v1/*`. Deleting `apps/worker/` and the legacy service
+is a post-verification step. Steps and checks: `docs/cutover.md`.

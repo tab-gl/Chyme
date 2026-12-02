@@ -259,6 +259,19 @@ export class OidcVerifier {
     }
   }
 
+  /**
+   * Readiness hook: fetch and validate the discovery document. Always
+   * fetches, never serves cache — a readiness probe must report what the
+   * provider is doing now, not what it was doing five minutes ago. Throws
+   * when the provider cannot be reached or the document does not describe
+   * this issuer.
+   */
+  async probe(timeoutMs?: number): Promise<void> {
+    const endpoint = `${this.issuer}/.well-known/openid-configuration`;
+    const body = await this.fetchBoundedJSON(endpoint, MAX_DISCOVERY_BYTES, timeoutMs);
+    parseMetadata(body, this.issuer);
+  }
+
   private async metadata_(force: boolean): Promise<Metadata> {
     const now = this.now();
     if (!force && this.metadata && now - this.metadataAt < this.cacheTtlMs) {
@@ -290,14 +303,19 @@ export class OidcVerifier {
 
   /**
    * Fetch and parse a bounded JSON document. A response larger than the cap
-   * is rejected before its body is read into memory.
+   * is rejected before its body is read into memory. `timeoutMs` overrides the
+   * configured provider timeout (used by the bounded readiness probe).
    */
-  private async fetchBoundedJSON(endpoint: string, limit: number): Promise<unknown> {
+  private async fetchBoundedJSON(
+    endpoint: string,
+    limit: number,
+    timeoutMs?: number,
+  ): Promise<unknown> {
     let response: Response;
     try {
       response = await this.fetchFn(endpoint, {
         headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(this.providerTimeoutMs),
+        signal: AbortSignal.timeout(timeoutMs ?? this.providerTimeoutMs),
       });
     } catch (cause) {
       throw new Error('chyme: the identity provider could not be reached', { cause });

@@ -1,6 +1,17 @@
+# SUPERSEDED 2026-12-02
+
+This hand-written runtime is **not** the Chyme API. It is kept only as a
+temporary, scoped fallback while the audited port in `apps/api/` is deployed
+behind `api.chyme.ace-base.cc` (see `docs/cutover.md`). The service was
+renamed to `chyme-api-legacy` and it no longer claims the custom domain or a
+cron. **Do not deploy it to the production route.** Delete this directory
+once the cutover is verified.
+
 # Chyme API on Cloudflare Workers
 
-This Worker replaces the always-on Go HTTP process for the endpoints the current web app consumes.
+This was the hand-written edge subset. It no longer claims `api.chyme.ace-base.cc`;
+the audited port in `apps/api/` does (see `docs/cutover.md`). Further edits here
+will not reach production.
 
 ## Current endpoints
 

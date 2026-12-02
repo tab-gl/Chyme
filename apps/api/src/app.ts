@@ -213,15 +213,48 @@ export function createApp(env: Bindings, overrides: AppOverrides = {}): Hono<App
   // --- public routes --------------------------------------------------------
   app.get('/healthz', (c) => writeJSON(c, 200, { status: 'ok' }));
   app.get('/readyz', async (c) => {
-    if (!deps.database) {
-      return writeJSON(c, 200, { status: 'ready', database: 'unconfigured' });
+    // Both dependencies that make this service *able* to serve are probed
+    // with a short bound: the database, and the identity provider behind
+    // every protected route. Anything unconfigured stays ready so local
+    // development keeps working; anything configured but dead is a 503.
+    const PROBE_TIMEOUT_MS = 2_000;
+    const checks: Record<string, 'ok' | 'unconfigured' | 'unreachable'> = {
+      database: 'unconfigured',
+      identity_provider: 'unconfigured',
+    };
+
+    if (deps.database) {
+      try {
+        await deps.database.probe(PROBE_TIMEOUT_MS);
+        checks.database = 'ok';
+      } catch {
+        checks.database = 'unreachable';
+      }
     }
-    try {
-      await deps.database.probe();
-      return writeJSON(c, 200, { status: 'ready', database: 'ok' });
-    } catch {
-      return writeError(c, 503, 'not_ready', 'The Chyme database is not reachable.');
+    if (config.aceIdIssuer) {
+      try {
+        // Issuer configured but the verifier is not (e.g. client id
+        // missing): every protected route is dead, so the deployment is
+        // not ready, full stop.
+        const probe = deps.verifier?.probe?.bind(deps.verifier);
+        if (!probe) throw new Error('identity verifier unavailable');
+        await probe(PROBE_TIMEOUT_MS);
+        checks.identity_provider = 'ok';
+      } catch {
+        checks.identity_provider = 'unreachable';
+      }
     }
+
+    const failed = Object.entries(checks).filter(([, value]) => value === 'unreachable');
+    if (failed.length > 0) {
+      return writeError(
+        c,
+        503,
+        'not_ready',
+        `A required dependency is not reachable: ${failed.map(([name]) => name).join(', ')}.`,
+      );
+    }
+    return writeJSON(c, 200, { status: 'ready', ...checks });
   });
 
   app.get('/v1/health', (c) =>
