@@ -22,9 +22,11 @@ package crypto
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 )
@@ -201,6 +203,23 @@ func (k *Keyring) Open(ctx Context, sealed *Sealed) ([]byte, error) {
 		return nil, ErrDecryptFailed
 	}
 	return plaintext, nil
+}
+
+// DeveloperKeyHash hashes a developer API key for storage and lookup.
+//
+// A developer key is stored only as a hash: the plaintext is shown once, at
+// issue. The active key-encryption key signs the message
+// "chyme:api-key:v1:<key>" with HMAC-SHA256, so one key-encryption key
+// protects both the sealed credentials and the developer keys through the
+// same rotation story. The output is lowercase hex.
+func (k *Keyring) DeveloperKeyHash(key string) (string, error) {
+	kek := k.keys[k.active]
+	if len(kek) != KeySize {
+		return "", ErrNoKey
+	}
+	mac := hmac.New(sha256.New, kek)
+	_, _ = mac.Write([]byte("chyme:api-key:v1:" + key))
+	return hex.EncodeToString(mac.Sum(nil)), nil
 }
 
 // Fingerprint returns a short, non-reversible identifier for a credential.

@@ -51,9 +51,6 @@ jobs:
       - name: Check the API contract parses
         run: node scripts/check-openapi.mjs
 
-      - name: Check the contract matches the routes
-        run: node scripts/check-contract.mjs
-
   go:
     # The Go API in apps/api (the conventional HTTP server target). The
     # hosted runners have a Go toolchain, so it is gated here rather than

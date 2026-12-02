@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/tab-gl/chyme/apps/api/internal/auth"
 	"github.com/tab-gl/chyme/apps/api/internal/chat"
 	"github.com/tab-gl/chyme/apps/api/internal/config"
 	"github.com/tab-gl/chyme/apps/api/internal/crypto"
@@ -165,8 +166,10 @@ func buildDependencies(cfg config.Config) (httpserver.Dependencies, error) {
 			return deps, err
 		}
 		deps.Keyring = keyring
+		deps.KeyResolver = auth.NewKeyResolver(keyring, directory)
 		slog.Info("chyme: credential encryption is enabled",
 			"active_key_version", keyring.ActiveVersion())
+		slog.Info("chyme: developer API keys are accepted as bearer credentials")
 
 		credentialStore, err := vault.NewPostgres(directory, keyring)
 		if err != nil {

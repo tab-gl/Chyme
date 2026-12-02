@@ -1,13 +1,14 @@
 # Chyme — Implementation Plan
 
 **Status:** Phase 0 complete, Phase 1 complete, Phase 2 complete, Phase 3
-complete, Phase 4 built, Phase 5 built, Phase 6 built on the Workers port
-(Phase 6 #2, developer API keys, included; the Go tree is unmodified), Phase 7
-built on the Workers port (usage aggregation, percentiles, error breakdown,
-threat-model review, accessibility and performance passes; the remaining work
-is operational — the first live sign-in and the deploy, see §8). The Ace ID
-client (`chyme-web`) is registered and the service role key lives in the
-GitHub Actions secrets; the production domain is still outstanding — see §8.
+complete, Phase 4 built, Phase 5 built, Phase 6 built on the Go service
+(Phase 6 #2, developer API keys, ported to Go on 2026-12-02; the Workers
+port was removed), Phase 7 built (usage aggregation, percentiles, error
+breakdown, threat-model review, accessibility and performance passes; the
+remaining work is operational — the first live sign-in and the deploy, see
+§8). The Ace ID client (`chyme-web`) is registered and the service role key
+lives in the GitHub Actions secrets; the production domain is still
+outstanding — see §8.
 **Scope of this document:** what exists, what it means for Chyme, and exactly how
 the remaining phases are built. Product and API documentation live in
 [ACE-DOCS](../docs-link.md); this file is the engineering map.
@@ -855,3 +856,34 @@ than shipped unverified.
     `docs/deploy-voroa.md` (runtime env vars only, no build-time variables,
     health check `/readyz`, `apps/api` service root, DNS/custom-domain move
     after verification). Nothing is deployed by this change.
+
+13. **2026-12-02 — Voroa migration: Workers removed, developer API keys
+    ported to Go, contract gate is a Go test.**
+    The owner directed the migration to Voroa as the backend instead of the
+    Cloudflare Workers runtime. Landed on this branch: the TypeScript
+    Workers implementation was removed from the repository (`apps/api/src`,
+    `apps/api/test`, `wrangler.jsonc`, `.dev.vars.example`, `apps/worker/`,
+    `scripts/check-contract.mjs`); the Go service carried the same features
+    except `/v1/apikeys`, so the developer-key path was ported to Go first:
+    `internal/store/apikeys.go` (list/insert/revoke/lookup, last-used
+    bookkeeping), `Keyring.DeveloperKeyHash` (HMAC-SHA256 of
+    `chyme:api-key:v1:<key>` under the active key-encryption key, hex),
+    `auth.KeyResolver` + `Require(..., resolvers...)` (developer keys
+    accepted on every protected route, `401 invalid_token` when unknown /
+    revoked / expired, `503 identity_unavailable` on store failure), and
+    `internal/platform/httpserver/apikeys.go` (list/issue/revoke with the
+    contract's exact wire shapes). The contract is now enforced by
+    `internal/platform/httpserver/contract_test.go`, which reads
+    `apps/api/openapi/chyme.yaml` and asserts every documented path answers
+    a real status (never 404/405). Environment configuration is
+    Voroa-only: the Workers `.dev.vars` example is gone; local development
+    exports the variables from `.env` (documented in README); the hosted
+    production environment is the owner's to set on Voroa per
+    `docs/deploy-voroa.md`. CI no longer builds Node for the API; the gate
+    job covers the web workspace and the OpenAPI parse check, and the go job
+    covers vet/race-tests/build. **Scripts and docs referencing the Workers
+    path were updated; the hosted legacy Cloudflare service may still exist
+    and is the owner's to retire.** The production cutover itself has NOT
+    happened: `api.chyme.ace-base.cc` still serves the edge subset until the
+    owner deploys the Voroa service, sets the runtime variables, and moves
+    the domain. Nothing is deployed by this change.

@@ -78,19 +78,56 @@ func PrincipalFrom(ctx context.Context) (*Principal, bool) {
 }
 
 // Require returns middleware that refuses any request without a valid Ace ID
-// token.
+// token or Chyme developer API key.
 //
 // The token is verified against the provider's published keys, and the
 // caller is resolved to a Chyme user before the handler runs. A request that
 // cannot be authorized never reaches a handler, so no handler has to repeat
-// the ownership check.
-func Require(verifier TokenVerifier, directory Directory) func(http.Handler) http.Handler {
+// the ownership check. Developer keys are accepted when at least one
+// resolver is supplied; they resolve against the database, not the identity
+// provider.
+func Require(verifier TokenVerifier, directory Directory, resolvers ...APIKeyResolver) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			token, ok := bearerToken(r.Header.Get("Authorization"))
 			if !ok {
 				httpx.WriteError(w, r, http.StatusUnauthorized, "missing_token",
-					"This request needs an Ace ID access token.")
+					"This request needs an Ace ID access token or a Chyme API key.")
+				return
+			}
+
+			if strings.HasPrefix(token, DeveloperKeyPrefix) {
+				if len(resolvers) == 0 {
+					httpx.WriteError(w, r, http.StatusUnauthorized, "invalid_token",
+						"The Chyme API key was rejected.")
+					return
+				}
+				var user *store.User
+				var failure error
+				for _, resolver := range resolvers {
+					resolved, err := resolver.ResolveAPIKey(r.Context(), token)
+					if err == nil {
+						user = resolved
+						break
+					}
+					failure = err
+				}
+				if user == nil {
+					// A rejected key is the caller's problem; a database that
+					// cannot be read is the server's.
+					if failure == nil || errors.Is(failure, ErrKeyRejected) {
+						httpx.WriteError(w, r, http.StatusUnauthorized, "invalid_token",
+							"The Chyme API key was rejected.")
+						return
+					}
+					httpx.WriteError(w, r, http.StatusServiceUnavailable, "identity_unavailable",
+						"The Chyme account could not be prepared for this request.")
+					return
+				}
+				next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), &Principal{
+					Identity: nil,
+					User:     user,
+				})))
 				return
 			}
 

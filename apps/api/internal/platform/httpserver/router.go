@@ -49,6 +49,10 @@ type Dependencies struct {
 	// Database is the Chyme Supabase project. It is nil when no database
 	// is configured, and the routes that need it then report that.
 	Database *store.Supabase
+	// KeyResolver accepts developer API keys as a bearer credential. It is
+	// nil when no key-encryption key is configured, and the developer
+	// keys are then not accepted.
+	KeyResolver auth.APIKeyResolver
 	// Vault holds the provider credentials of a developer.
 	Vault vault.Store
 	// Chat runs the conversation requests.
@@ -95,7 +99,11 @@ func (s *Server) buildRouter() http.Handler {
 		r.Get("/models", s.handleModels)
 
 		if s.deps.Verifier != nil && s.deps.Directory != nil {
-			protected := r.With(auth.Require(s.deps.Verifier, s.deps.Directory))
+			resolvers := []auth.APIKeyResolver{}
+			if s.deps.KeyResolver != nil {
+				resolvers = append(resolvers, s.deps.KeyResolver)
+			}
+			protected := r.With(auth.Require(s.deps.Verifier, s.deps.Directory, resolvers...))
 
 			protected.Get("/me", s.handleMe)
 
@@ -122,8 +130,18 @@ func (s *Server) buildRouter() http.Handler {
 
 			// The usage of the developer.
 			protected.Get("/insights", s.handleInsights)
+
+			// The developer keys of the unified endpoint.
+			protected.Get("/apikeys", s.handleListAPIKeys)
+			protected.Post("/apikeys", s.handleCreateAPIKey)
+			protected.Delete("/apikeys/{id}", s.handleDeleteAPIKey)
 		} else {
-			r.Get("/me", s.handleAuthUnavailable)
+			// The service runs without an identity provider (a local stub).
+			// The protected routes exist and report that authentication is
+			// not configured instead of 404ing, for every method.
+			for _, path := range protectedPaths {
+				r.Handle(path, http.HandlerFunc(s.handleAuthUnavailable))
+			}
 		}
 	})
 
@@ -133,6 +151,24 @@ func (s *Server) buildRouter() http.Handler {
 // handleLiveness answers the liveness probe.
 func handleLiveness(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// protectedPaths lists every route that needs an identity. The list is
+// used twice: once to register the routes behind the authentication
+// middleware, and once to stub them when the service runs without one.
+var protectedPaths = []string{
+	"/me",
+	"/chat/completions",
+	"/messages",
+	"/vault/credentials",
+	"/vault/credentials/{id}",
+	"/tools",
+	"/tools/{id}",
+	"/skills",
+	"/skills/{id}",
+	"/insights",
+	"/apikeys",
+	"/apikeys/{id}",
 }
 
 // readinessTimeout bounds every readiness probe.

@@ -1,15 +1,15 @@
 # Chyme — deploying the Go API to Voroa
 
-**State on this branch:** the Go service is *adapted*, not deployed. This
-sandbox has no Voroa access and no network path to production, so every step
-that touches Voroa is the owner's. Nothing in this repository deploys itself.
+**State on this branch:** the Go service is *ready to deploy*, not deployed.
+This sandbox has no Voroa access and no network path to production, so every
+step that touches Voroa is the owner's. Nothing in this repository deploys
+itself.
 
 **Target decided by the owner (2026-12-02):** a conventional HTTP server —
 not the Cloudflare Workers runtime — behind `api.chyme.ace-base.cc`. The Go
-implementation in `apps/api` is what ships; the Workers port in
-`apps/api/src` stays in the tree until the owner decides otherwise, and the
-hand-written legacy edge runtime stays scoped down (`apps/worker`,
-see `docs/threat-model.md` Appendix A). One production backend, one
+implementation in `apps/api` is what ships, and as of 2026-12-02 it is the
+**only** implementation in the repository — the Workers port and the
+hand-written legacy edge runtime were removed. One production backend, one
 pipeline, one identity system.
 
 ## What is done on this branch
@@ -30,8 +30,14 @@ pipeline, one identity system.
 - **Supabase and Ace ID integration is unchanged** — same variables, same
   deny-all RLS posture, same ownership by the verified token `sub`.
 - **CI now builds and tests the Go service** (`go` job in
-  `.github/workflows/ci.yml`: gofmt, `go vet`, `go test -race ./...`,
-  `go build`), so the Go tree can no longer drift unverified.
+  `.github/workflows/ci.yml`: `go vet`, `go test -race ./...`, `go build`),
+  and `go test` includes `contract_test.go`, which reads
+  `apps/api/openapi/chyme.yaml` and asserts every documented path answers a
+  real status rather than a 404/405 — the Go-side contract gate.
+- **Developer API keys work on the Go service** (2026-12-02): issue, list
+  and revoke at `POST|GET|DELETE /v1/apikeys`, `chyme_live_` keys stored as
+  HMAC-SHA256 under the key-encryption key, accepted on every protected
+  route alongside Ace ID tokens.
 
 ## The Voroa onboarding screen
 
@@ -88,20 +94,22 @@ Do **not** set `PORT` (Voroa injects it) and do **not** set `CHYME_ADDR`.
 2. Only then move the custom domain to Voroa (DNS/custom-domain setting in
    Voroa; the exact mechanism is Voroa-side) and verify again from the
    public domain — including one authenticated `/v1/chat` round trip.
-3. After the public domain is healthy, retire the Cloudflare path: delete the
-   `chyme-api-legacy` service and the `chyme-api` Worker, and remove the old
-   route — otherwise the domain inevitably flapping back to the edge subset
-   is the one way this can go wrong.
+3. After the public domain is healthy, retire the Cloudflare path: delete
+   the `chyme-api-legacy` service and the `chyme-api` Worker, and remove the
+   old route — otherwise the domain inevitably flapping back to the edge
+   subset is the one way this can go wrong. (The repository's Workers code
+   was already removed; this step deletes the hosted services.)
 4. Rollback: re-point DNS to whatever was verified before, or re-deploy the
    previous Voroa build; the keepalive is the only ambient state and is
    idempotent.
 
 ## What was deliberately not done
 
-- No Voroa service was created or modified; no DNS changed.
-- `apps/api/src` (the Workers port) and the OpenAPI in `apps/api/openapi/`
-  were left as they are — they remain valid for the Workers target and cost
-  nothing to keep.
+- No Voroa service was created or modified; no DNS changed by the
+  repository. The owner creates the service, pastes the runtime variables
+  from above, and points the custom domain at the Voroa service.
+- The legacy `chyme-api-legacy` service still exists on Cloudflare and
+  still serves `api.chyme.ace-base.cc` until the owner moves the domain.
 - O3 (owner's production-domain decision for the **frontend**) and O4
   (deployment automation in GitHub after the runtime is settled) are
   unchanged and stay with the owner.

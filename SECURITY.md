@@ -18,12 +18,12 @@ give the maintainers a reasonable window before public disclosure.
 
 | Area | Where |
 | --- | --- |
-| Credential vault (AES-256-GCM envelope encryption) | `apps/api/src/crypto/envelope.ts`, `apps/api/src/vault/vault.ts` |
-| Developer API keys (HMAC-SHA256 at rest, shown once) | `apps/api/src/auth/apikeys.ts`, `apps/api/src/app.ts` |
-| OIDC verification (Ace ID, JWKS, `iss`/`aud`/`sub`/`exp`) | `apps/api/src/oidc/` |
-| Tool endpoints (SSRF guard, rounds, timeouts) | `apps/api/src/chat/endpoint.ts`, `apps/api/src/chat/service.ts` |
-| Row Level Security and service-role isolation | `supabase/migrations/`, `apps/api/src/store/` |
-| Request path (auth required, no client-supplied identity) | `apps/api/src/app.ts`, `apps/api/src/middleware/` |
+| Credential vault (AES-256-GCM envelope encryption) | `apps/api/internal/crypto/envelope.go`, `apps/api/internal/vault/` |
+| Developer API keys (HMAC-SHA256 at rest, shown once) | `apps/api/internal/auth/apikeys.go`, `apps/api/internal/platform/httpserver/apikeys.go` |
+| OIDC verification (Ace ID, JWKS, `iss`/`aud`/`sub`/`exp`) | `apps/api/internal/oidc/` |
+| Tool endpoints (SSRF guard, rounds, timeouts) | `apps/api/internal/chat/tools.go`, `apps/api/internal/chat/chat.go` |
+| Row Level Security and service-role isolation | `supabase/migrations/`, `apps/api/internal/store/` |
+| Request path (auth required, no client-supplied identity) | `apps/api/internal/platform/httpserver/` |
 
 The credential-path threat model — assets, trust boundaries, ten threats
 and their in-code mitigations, residual risks — is in
