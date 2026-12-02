@@ -73,7 +73,7 @@ type Options struct {
 }
 
 // New builds a Supabase client.
-//func New(options Options) (*Supabase, error) {
+func New(options Options) (*Supabase, error) {
 	baseURL := strings.TrimRight(strings.TrimSpace(options.URL), "/")
 	if baseURL == "" {
 		return nil, fmt.Errorf("chyme: a Supabase URL is required")
