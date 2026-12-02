@@ -767,3 +767,14 @@ than shipped unverified.
   reachable from the build sandbox; the first interactive Ace ID round trip
   (discovery, JWKS, callback, refresh) is still to be performed from a
   workstation with network access to `identity.ace-base.cc`.
+
+9. **2026-12-02 — merged to `main` (PR #2).** The full gate ran on GitHub Actions
+   for the first time: it failed on the first run because the lockfile's
+   `undici@8.14.0` (via vitest 5), `wrangler@4`, `miniflare 5`,
+   `@cloudflare/kv-asset-handler@0.5.1` and `@astryxdesign/cli@0.7.17` all
+   require **Node >=22.12–22.19**, so the `node-version: 20.19.0` in CI and the
+   `engines: >=20.19` in the root `package.json` let pnpm install a tree that
+   crashes before the tests start. CI now targets Node 22 on `actions/*@v7` /
+   `pnpm/action-setup@v6` (all `node24`), and `engines` reads `>=22.19`. The gate
+   passed on the merged tree and PR #2 merged into `main` (merge commit
+   `9d33196`). No production behaviour changed; deployment is still manual.

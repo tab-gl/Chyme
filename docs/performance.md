@@ -2,7 +2,8 @@
 
 The pass behind Phase 7 #2. Everything here was measured or verified in the
 build sandbox; numbers are from `pnpm build` (Vite 8 / rolldown, `es2022`
-target) on 2026-12-01.
+target) on 2026-12-01. The bundle was **rebuilt after the merge with `main`
+(2026-12-02) and `pnpm verify` stayed green**; the budget table is unchanged.
 
 ## What ships to a landing visitor
 
