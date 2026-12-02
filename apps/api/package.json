@@ -1,0 +1,29 @@
+{
+  "name": "@chyme/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Chyme API — Cloudflare Worker backend. One OpenAI-compatible and one Anthropic-compatible endpoint over the providers you connect.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "wrangler dev --port 8080",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "hono": "4.13.23"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261129.1",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2",
+    "wrangler": "4.169.1"
+  }
+}

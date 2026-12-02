@@ -14,10 +14,13 @@ info:
     client can both be pointed at Chyme and get the same answer, with the
     same tools, the same skills and the same automatic fallbacks.
 
-    Every protected route needs an Ace ID access token in the `Authorization`
-    header. The owner of the request comes from the verified identity, never
-    from the request body, so one developer can never spend another
-    developer's key.
+    Every protected route needs an Ace ID access token — or a Chyme
+    developer API key (issued by `POST /v1/apikeys`) — in the `Authorization`
+    header. A developer key works on every route an Ace ID token does. The
+    owner of the request comes from the verified credential, never from the
+    request body, so one developer can never spend another developer's key.
+    Developer keys are stored only as an HMAC-SHA256 hash; the plaintext is
+    shown once, at creation.
 
     The cost figures Chyme reports are estimates. They are computed from the
     providers' published prices and are never a bill.
@@ -44,11 +47,14 @@ tags:
     description: The guidance that frames a conversation.
   - name: Insights
     description: What a developer spent.
+  - name: API keys
+    description: The developer credential of the unified endpoint.
   - name: Service
     description: The state of the service.
 
 security:
   - aceId: []
+  - chymeApiKey: []
 
 paths:
   /healthz:
@@ -57,7 +63,7 @@ paths:
       summary: Liveness probe.
       security: []
       responses:
-        "200":
+        '200':
           description: The service is alive.
           content:
             application/json:
@@ -74,8 +80,10 @@ paths:
       summary: Readiness probe.
       security: []
       responses:
-        "200":
-          description: The service is ready.
+        '200':
+          description: The service is ready. `database` reports whether the
+            configured database answers (`ok`), or `unconfigured` when the
+            deployment runs without a database (local development).
           content:
             application/json:
               schema:
@@ -84,6 +92,16 @@ paths:
                   status:
                     type: string
                     const: ready
+                  database:
+                    type: string
+                    enum: [ok, unconfigured]
+        '503':
+          description: A database is configured but does not answer the
+            bounded readiness probe.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
 
   /v1/health:
     get:
@@ -91,12 +109,12 @@ paths:
       summary: The state of the service.
       security: []
       responses:
-        "200":
+        '200':
           description: The state of the service.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Health"
+                $ref: '#/components/schemas/Health'
 
   /v1/version:
     get:
@@ -104,12 +122,12 @@ paths:
       summary: The build identity of the service.
       security: []
       responses:
-        "200":
+        '200':
           description: The build identity.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Version"
+                $ref: '#/components/schemas/Version'
 
   /v1/models:
     get:
@@ -117,32 +135,32 @@ paths:
       summary: The providers Chyme supports and the published prices behind them.
       security: []
       responses:
-        "200":
+        '200':
           description: The model registry and the price list.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ModelsResponse"
+                $ref: '#/components/schemas/ModelsResponse'
 
   /v1/me:
     get:
       tags: [Service]
       summary: The account behind the presented token.
       responses:
-        "200":
+        '200':
           description: The Chyme account.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Account"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "503":
+                $ref: '#/components/schemas/Account'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
           description: Identity is not configured on this deployment.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
+                $ref: '#/components/schemas/ErrorEnvelope'
 
   /v1/chat/completions:
     post:
@@ -162,22 +180,22 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/OpenAIChatRequest"
+              $ref: '#/components/schemas/OpenAIChatRequest'
       responses:
-        "200":
+        '200':
           description: The answer.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/OpenAIChatResponse"
+                $ref: '#/components/schemas/OpenAIChatResponse'
             text/event-stream:
               schema:
                 type: string
                 description: The answer as a stream of server-sent events.
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /v1/messages:
     post:
@@ -188,29 +206,29 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AnthropicMessageRequest"
+              $ref: '#/components/schemas/AnthropicMessageRequest'
       responses:
-        "200":
+        '200':
           description: The answer.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AnthropicMessageResponse"
+                $ref: '#/components/schemas/AnthropicMessageResponse'
             text/event-stream:
               schema:
                 type: string
                 description: The answer as a stream of server-sent events.
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /v1/vault/credentials:
     get:
       tags: [Vault]
       summary: The provider credentials of the developer.
       responses:
-        "200":
+        '200':
           description: The credentials, without their secrets.
           content:
             application/json:
@@ -220,9 +238,9 @@ paths:
                   credentials:
                     type: array
                     items:
-                      $ref: "#/components/schemas/Credential"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
+                      $ref: '#/components/schemas/Credential'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
     post:
       tags: [Vault]
       summary: Connect a provider credential.
@@ -248,7 +266,7 @@ paths:
                   type: string
                   writeOnly: true
       responses:
-        "201":
+        '201':
           description: The stored credential, without its secret.
           content:
             application/json:
@@ -256,15 +274,15 @@ paths:
                 type: object
                 properties:
                   credential:
-                    $ref: "#/components/schemas/Credential"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "409":
+                    $ref: '#/components/schemas/Credential'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
           description: A credential with that provider and label already exists.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
+                $ref: '#/components/schemas/ErrorEnvelope'
 
   /v1/vault/credentials/{id}:
     delete:
@@ -277,7 +295,7 @@ paths:
           schema:
             type: string
       responses:
-        "200":
+        '200':
           description: The credential was removed.
           content:
             application/json:
@@ -286,19 +304,19 @@ paths:
                 properties:
                   deleted:
                     type: boolean
-        "404":
+        '404':
           description: The credential was not found.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
+                $ref: '#/components/schemas/ErrorEnvelope'
 
   /v1/tools:
     get:
       tags: [Tools]
       summary: The tools of the developer.
       responses:
-        "200":
+        '200':
           description: The tools.
           content:
             application/json:
@@ -308,7 +326,7 @@ paths:
                   tools:
                     type: array
                     items:
-                      $ref: "#/components/schemas/Tool"
+                      $ref: '#/components/schemas/Tool'
     post:
       tags: [Tools]
       summary: Define a tool the model may call.
@@ -317,9 +335,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ToolRequest"
+              $ref: '#/components/schemas/ToolRequest'
       responses:
-        "201":
+        '201':
           description: The stored tool.
           content:
             application/json:
@@ -327,9 +345,9 @@ paths:
                 type: object
                 properties:
                   tool:
-                    $ref: "#/components/schemas/Tool"
-        "400":
-          $ref: "#/components/responses/BadRequest"
+                    $ref: '#/components/schemas/Tool'
+        '400':
+          $ref: '#/components/responses/BadRequest'
 
   /v1/tools/{id}:
     delete:
@@ -342,7 +360,7 @@ paths:
           schema:
             type: string
       responses:
-        "200":
+        '200':
           description: The tool was removed.
           content:
             application/json:
@@ -357,7 +375,7 @@ paths:
       tags: [Skills]
       summary: The skills of the developer.
       responses:
-        "200":
+        '200':
           description: The skills.
           content:
             application/json:
@@ -367,7 +385,7 @@ paths:
                   skills:
                     type: array
                     items:
-                      $ref: "#/components/schemas/Skill"
+                      $ref: '#/components/schemas/Skill'
     post:
       tags: [Skills]
       summary: Define a skill.
@@ -387,7 +405,7 @@ paths:
                 instructions:
                   type: string
       responses:
-        "201":
+        '201':
           description: The stored skill.
           content:
             application/json:
@@ -395,7 +413,7 @@ paths:
                 type: object
                 properties:
                   skill:
-                    $ref: "#/components/schemas/Skill"
+                    $ref: '#/components/schemas/Skill'
 
   /v1/skills/{id}:
     delete:
@@ -408,7 +426,7 @@ paths:
           schema:
             type: string
       responses:
-        "200":
+        '200':
           description: The skill was removed.
           content:
             application/json:
@@ -432,12 +450,86 @@ paths:
             maximum: 365
             default: 30
       responses:
-        "200":
+        '200':
           description: The usage of the period.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Insights"
+                $ref: '#/components/schemas/Insights'
+
+  /v1/apikeys:
+    get:
+      tags: [API keys]
+      summary: The developer keys of the caller, newest first.
+      responses:
+        '200':
+          description: The keys. Never includes the plaintext or the hash.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  api_keys:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ApiKey'
+    post:
+      tags: [API keys]
+      summary: Issue a developer key.
+      description: |
+        Issues a `chyme_live_` key. The plaintext is returned exactly once,
+        in this response; Chyme stores only an HMAC-SHA256 hash under the
+        deployment's key-encryption key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApiKeyCreateRequest'
+      responses:
+        '201':
+          description: The issued key. Store `key` now; it is not shown again.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKeyCreateResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '503':
+          description: The database or the key-encryption key is not configured.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /v1/apikeys/{id}:
+    delete:
+      tags: [API keys]
+      summary: Revoke one developer key.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The key was revoked and can no longer authenticate.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  revoked:
+                    type: boolean
+                    const: true
+        '404':
+          description: The key does not exist, or it belongs to another developer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
 
 components:
   securitySchemes:
@@ -446,6 +538,14 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: An Ace ID access token.
+    chymeApiKey:
+      type: http
+      scheme: bearer
+      bearerFormat: chyme_live_...
+      description: |
+        A Chyme developer API key, issued by `POST /v1/apikeys`. Works on
+        every route an Ace ID token works on. Stored as an HMAC-SHA256 hash;
+        shown once at creation.
 
   responses:
     BadRequest:
@@ -453,13 +553,13 @@ components:
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorEnvelope"
+            $ref: '#/components/schemas/ErrorEnvelope'
     Unauthorized:
       description: The request carried no usable token.
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorEnvelope"
+            $ref: '#/components/schemas/ErrorEnvelope'
 
   schemas:
     ErrorEnvelope:
@@ -584,11 +684,11 @@ components:
         providers:
           type: array
           items:
-            $ref: "#/components/schemas/ProviderInfo"
+            $ref: '#/components/schemas/ProviderInfo'
         models:
           type: array
           items:
-            $ref: "#/components/schemas/ModelPrice"
+            $ref: '#/components/schemas/ModelPrice'
         pricing_catalog_version:
           type: string
         pricing_verified_at:
@@ -620,19 +720,19 @@ components:
       properties:
         model:
           type: string
-          description: "The model to use: provider/model, a bare model name, or auto."
+          description: 'The model to use: provider/model, a bare model name, or auto.'
           examples: [openai/gpt-6.2-astra]
         messages:
           type: array
           items:
-            $ref: "#/components/schemas/OpenAIMessage"
+            $ref: '#/components/schemas/OpenAIMessage'
         stream:
           type: boolean
           default: false
         tools:
           type: array
           items:
-            $ref: "#/components/schemas/ToolDefinition"
+            $ref: '#/components/schemas/ToolDefinition'
         system:
           type: string
           description: Chyme's own way of naming the system instruction.
@@ -741,7 +841,7 @@ components:
             total_tokens:
               type: integer
         chyme:
-          $ref: "#/components/schemas/ChymeDetails"
+          $ref: '#/components/schemas/ChymeDetails'
 
     ChymeDetails:
       type: object
@@ -769,7 +869,7 @@ components:
         estimates:
           type: array
           items:
-            $ref: "#/components/schemas/Estimate"
+            $ref: '#/components/schemas/Estimate'
 
     Estimate:
       type: object
@@ -875,7 +975,7 @@ components:
             output_tokens:
               type: integer
         chyme:
-          $ref: "#/components/schemas/ChymeDetails"
+          $ref: '#/components/schemas/ChymeDetails'
 
     Credential:
       type: object
@@ -972,6 +1072,61 @@ components:
           type: string
           format: date-time
 
+    ApiKey:
+      type: object
+      description: The stored metadata of a developer API key. Never the plaintext.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        prefix:
+          type: string
+          description: The visible head of the key, e.g. `chyme_live_ab12cd34ef56` (24 characters).
+        scopes:
+          type: array
+          items:
+            type: string
+        is_revoked:
+          type: boolean
+        last_used_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    ApiKeyCreateRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        scopes:
+          type: array
+          items:
+            type: string
+            maxLength: 64
+          maxItems: 16
+        expires_at:
+          type: string
+          format: date-time
+          description: Must be in the future. Omit for a key that never expires.
+
+    ApiKeyCreateResponse:
+      type: object
+      properties:
+        api_key:
+          $ref: '#/components/schemas/ApiKey'
+        key:
+          type: string
+          description: The plaintext. Returned exactly once, at creation. Never stored.
+
     Insights:
       type: object
       properties:
@@ -990,6 +1145,20 @@ components:
               type: number
             average_latency_ms:
               type: integer
+            p50_latency_ms:
+              type: integer
+              description: Nearest-rank 50th percentile latency, in milliseconds.
+            p90_latency_ms:
+              type: integer
+              description: Nearest-rank 90th percentile latency, in milliseconds.
+            p99_latency_ms:
+              type: integer
+              description: Nearest-rank 99th percentile latency, in milliseconds.
+            error_breakdown:
+              type: object
+              description: Failure counts by normalized error code. Empty when nothing failed.
+              additionalProperties:
+                type: integer
             by_provider:
               type: object
               additionalProperties:
