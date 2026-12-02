@@ -43,17 +43,25 @@ Layout:
   `apps/web/src/theme/chymeTheme.ts`; the compiled theme in `src/theme/generated`
   is committed, so run `pnpm theme:build` after editing the theme and
   `pnpm theme:check` to catch drift.
-- `apps/api` — Go service (`github.com/tab-gl/chyme/apps/api`). One dependency:
-  Chi. Everything else is the standard library.
+- `apps/api` — the backend. The Go service
+  (`github.com/tab-gl/chyme/apps/api`, one dependency: Chi) is retained in
+  tree; the Cloudflare Workers port in `apps/api/src` (TypeScript, Hono) is
+  the active implementation and carries every feature. Do not delete or
+  re-apply changes to the Go tree without explicit direction.
 - `packages/shared` — the JSON contract both runtimes agree on.
 - `supabase/migrations` — SQL migrations, authored in the repository and
   applied with the Supabase tooling.
 
 Commands:
-- `pnpm dev` — frontend on :5173 (proxies `/v1` to the Go service).
-- `make -C apps/api run` — backend on :8080.
-- `pnpm typecheck && pnpm lint && pnpm test && pnpm build` — the whole frontend.
-- `make -C apps/api test` — the Go tests (`go test -race`).
+- `pnpm dev` — frontend on :5173 (proxies `/v1` to the backend).
+- `pnpm dev:worker` — the Workers port on :8080 (`wrangler dev`; needs
+  `apps/api/.dev.vars`, see `.dev.vars.example`).
+- `make -C apps/api run` — the Go service on :8080.
+- `pnpm typecheck && pnpm lint && pnpm test && pnpm build` — the whole gate.
+- `pnpm verify` — the gate plus `scripts/check-openapi.mjs` and
+  `scripts/check-contract.mjs` (contract ↔ router conformance).
+- CI (`.github/workflows/ci.yml`) runs the gate on pushes and PRs; it uses no
+  secrets and deploys nothing.
 
 Rules:
 - Never trust a client-provided user id. The user comes from a verified Ace ID
@@ -66,8 +74,8 @@ Rules:
 - Start a page from an Astryx template (`astryx template <name> <path>`) and
   build it from Astryx components; avoid raw `<div>` layout and raw hex/px
   values.
-- The design language is "Milk and Marigold": warm surfaces, one marigold
-  accent used sparingly, Figtree for interface text, Instrument Serif for
+- The design language is milk surfaces with the logo's orange accent: warm
+  surfaces, one orange accent used sparingly, Figtree for interface text, Instrument Serif for
   editorial headings, Solar icons.
 - The plan and the open requirements live in `docs/implementation-plan.md`.
 <!-- CHYME:END -->
