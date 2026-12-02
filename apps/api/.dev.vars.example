@@ -1,0 +1,51 @@
+# Chyme API — local development variables for `wrangler dev` and `vitest`.
+#
+# Copy to `.dev.vars` and fill in real values. Never commit the filled-in
+# file: `.dev.vars` is gitignored. In production these are set with
+# `wrangler secret put <NAME>` (service role key, master key) and
+# `wrangler vars` / the dashboard for the non-secret ones.
+#
+# Plain `VAR=value` lines. Everything the Go service accepted is accepted
+# here, with the same names and semantics.
+
+# --- Service -----------------------------------------------------------------
+CHYME_ENV=development
+CHYME_PUBLIC_URL=http://localhost:8080
+CHYME_CORS_ORIGINS=http://localhost:5173
+CHYME_LOG_LEVEL=info
+
+# --- Limits (durations such as 60s, or milliseconds) -------------------------
+CHYME_REQUEST_TIMEOUT=60s
+CHYME_RATE_LIMIT_RPS=20
+CHYME_RATE_LIMIT_BURST=40
+
+# --- Ace ID (OIDC) -----------------------------------------------------------
+ACE_ID_ISSUER=https://identity.ace-base.cc
+# Public client identifier registered for Chyme in Ace ID / AIDC.
+ACE_ID_CLIENT_ID=chyme-web
+# Callback URI registered for Chyme in Ace ID / AIDC.
+ACE_ID_REDIRECT_URI=http://localhost:5173/auth/callback
+# Audiences accepted on API bearer tokens (comma separated). Defaults to the
+# client id above.
+ACE_ID_AUDIENCE=
+
+# --- Supabase ----------------------------------------------------------------
+# Project REST endpoint of the dedicated Chyme project. Never point this at
+# the ace-id project.
+SUPABASE_URL=
+# Server-only key. Never expose this to the browser.
+SUPABASE_SERVICE_ROLE_KEY=
+
+# --- Credential encryption ----------------------------------------------------
+# Base64 encoded 256-bit key-encryption key (32 bytes).
+#   openssl rand -base64 32
+CHYME_MASTER_KEY=
+CHYME_MASTER_KEY_VERSION=v1
+# Rotation ring, as "version:base64key" pairs separated by commas.
+#   CHYME_MASTER_KEYS=v1:<base64>,v2:<base64>
+CHYME_MASTER_KEYS=
+
+# --- Tool endpoints -----------------------------------------------------------
+# Allow the tool endpoints of a developer to sit inside the local network.
+# Off by default; only meant for local development.
+CHYME_ALLOW_PRIVATE_TOOL_ENDPOINTS=false

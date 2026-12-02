@@ -10,6 +10,7 @@
 
 import { useSmoothScroll } from '../animation/useSmoothScroll';
 import { useScrollReveal } from '../animation/useScrollReveal';
+import { CtaBand } from './CtaBand';
 import { DeveloperSection } from './DeveloperSection';
 import { FeatureBento } from './FeatureBento';
 import { Hero } from './Hero';
@@ -18,9 +19,11 @@ import { LandingFooter } from './LandingFooter';
 import { LandingNav } from './LandingNav';
 import { ProviderStrip } from './ProviderStrip';
 
+import type { AppRoute } from '../app/router';
+
 interface LandingPageProps {
-  /** onOpenWorkspace moves to the workspace. */
-  onOpenWorkspace: () => void;
+  /** onOpenWorkspace moves to the workspace, optionally onto a given page. */
+  onOpenWorkspace: (path?: AppRoute) => void;
 }
 
 /**
@@ -39,6 +42,7 @@ export function LandingPage({ onOpenWorkspace }: LandingPageProps) {
         <ProviderStrip />
         <HowItWorks />
         <DeveloperSection onOpenWorkspace={onOpenWorkspace} />
+        <CtaBand onOpenWorkspace={() => onOpenWorkspace()} />
       </main>
       <LandingFooter onOpenWorkspace={onOpenWorkspace} />
     </div>

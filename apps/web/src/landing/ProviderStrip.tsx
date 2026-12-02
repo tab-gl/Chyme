@@ -8,6 +8,7 @@
 
 import { RevealGroup, RevealItem } from '../animation/TextReveal';
 import { PROVIDERS } from './providers';
+import { Eyebrow } from './SectionHeading';
 
 /**
  * ProviderStrip lists the supported providers.
@@ -16,13 +17,11 @@ export function ProviderStrip() {
   return (
     <section
       id="providers"
-      className="relative border-y border-[var(--color-border)] bg-[var(--color-background-card)]/40"
+      className="relative scroll-mt-20 border-y border-[var(--color-border)] bg-[var(--color-background-card)]/40"
     >
       <div className="mx-auto w-full max-w-6xl px-5 py-20 sm:py-24">
         <div className="mx-auto max-w-2xl text-center">
-          <span className="inline-flex items-center rounded-full border border-[var(--color-border)] px-2.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">
-            Providers
-          </span>
+          <Eyebrow>Providers</Eyebrow>
           <h2 className="mt-4 text-balance text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">
             Eight providers, two wire formats.
           </h2>

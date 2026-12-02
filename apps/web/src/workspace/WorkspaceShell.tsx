@@ -1,61 +1,101 @@
 /**
  * The workspace.
  *
- * The signed-in half of Chyme: the shell, the navigation, and the modules
- * behind it. The landing page lives at `/`; this is `/app`.
+ * The signed-in half of Chyme: the shell, the navigation, and the pages
+ * behind it. The landing page lives at `/`; this is `/app` and its pages.
  */
 
 import { AppShell } from '@astryxdesign/core/AppShell';
 import { Badge } from '@astryxdesign/core/Badge';
-import { Card } from '@astryxdesign/core/Card';
 import { Divider } from '@astryxdesign/core/Divider';
-import { Heading, Text } from '@astryxdesign/core/Text';
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav';
-import { HStack, VStack } from '@astryxdesign/core/Stack';
 
 import { ChatDotsIcon } from '@solar-icons/react/bold/chat-dots';
 import { FingerprintIcon } from '@solar-icons/react/bold/fingerprint';
 import { GraphIcon } from '@solar-icons/react/bold/graph';
 import { KeyIcon } from '@solar-icons/react/bold/key';
-import { ServerIcon } from '@solar-icons/react/bold/server';
+import { LayersIcon } from '@solar-icons/react/bold/layers';
+import { MagicWandIcon } from '@solar-icons/react/bold/magic-wand';
 import { ShieldCheckIcon } from '@solar-icons/react/bold/shield-check';
+import { ArrowLeftIcon } from '@solar-icons/react/bold/arrow-left';
+
+import { lazy, Suspense, type MouseEvent, type ReactNode } from 'react';
 
 import { AccountPanel } from '../components/AccountPanel';
-import { BackendStatus } from '../components/BackendStatus';
-import { ModelRegistry } from '../components/ModelRegistry';
 import { ThemeModeToggle } from '../components/ThemeModeToggle';
-import { ChymeLogo, ChymeWordmark } from '../brand/ChymeWordmark';
+import { ChymeLogo } from '../brand/ChymeWordmark';
+import type { AppRoute } from '../app/router';
 
-const MODULES = [
+// Every page is its own chunk: navigating to one downloads exactly what it
+// needs, and the shell paints immediately.
+const OverviewPage = lazy(() =>
+  import('./pages/OverviewPage').then((module) => ({ default: module.OverviewPage })),
+);
+const ChatPage = lazy(() =>
+  import('./pages/ChatPage').then((module) => ({ default: module.ChatPage })),
+);
+const VaultPage = lazy(() =>
+  import('./pages/VaultPage').then((module) => ({ default: module.VaultPage })),
+);
+const ToolsPage = lazy(() =>
+  import('./pages/ToolsPage').then((module) => ({ default: module.ToolsPage })),
+);
+const ModelsPage = lazy(() =>
+  import('./pages/ModelsPage').then((module) => ({ default: module.ModelsPage })),
+);
+const InsightsPage = lazy(() =>
+  import('./pages/InsightsPage').then((module) => ({ default: module.InsightsPage })),
+);
+const ApiKeysPage = lazy(() =>
+  import('./pages/ApiKeysPage').then((module) => ({ default: module.ApiKeysPage })),
+);
+
+interface WorkspaceShellProps {
+  /** The current route under /app. */
+  route: AppRoute;
+  /** Navigate to another page. */
+  onNavigate: (path: AppRoute) => void;
+  /** Navigate back to the landing page. */
+  onOpenLanding: () => void;
+}
+
+const NAV_SECTIONS: ReadonlyArray<{
+  title: string;
+  items: ReadonlyArray<{
+    route: AppRoute;
+    label: string;
+    icon: ReactNode;
+    badge?: string;
+  }>;
+}> = [
   {
-    name: 'Chyme Chat',
-    description:
-      'One conversation across every provider, with streaming and side-by-side comparison.',
-    icon: <ChatDotsIcon size={20} aria-hidden />,
+    title: 'Workspace',
+    items: [
+      { route: '/app', label: 'Overview', icon: <FingerprintIcon size={20} aria-hidden /> },
+      { route: '/app/chat', label: 'Chat', icon: <ChatDotsIcon size={20} aria-hidden /> },
+      { route: '/app/vault', label: 'Vault', icon: <ShieldCheckIcon size={20} aria-hidden /> },
+      {
+        route: '/app/tools',
+        label: 'Tools & skills',
+        icon: <MagicWandIcon size={20} aria-hidden />,
+      },
+      { route: '/app/models', label: 'Models', icon: <LayersIcon size={20} aria-hidden /> },
+      { route: '/app/insights', label: 'Insights', icon: <GraphIcon size={20} aria-hidden /> },
+      { route: '/app/keys', label: 'API keys', icon: <KeyIcon size={20} aria-hidden /> },
+    ],
   },
-  {
-    name: 'Chyme Vault',
-    description:
-      'Connect, test, and revoke provider credentials. Plaintext never leaves the server.',
-    icon: <ShieldCheckIcon size={20} aria-hidden />,
-  },
-  {
-    name: 'Chyme API',
-    description: 'An OpenAI-compatible endpoint over every provider you connect.',
-    icon: <ServerIcon size={20} aria-hidden />,
-  },
-  {
-    name: 'Chyme Insights',
-    description: 'Request counts, latency, provider errors, and cost estimates.',
-    icon: <GraphIcon size={20} aria-hidden />,
-  },
-] as const;
+];
 
 /**
  * WorkspaceShell is the signed-in application.
  */
-export function WorkspaceShell() {
+export function WorkspaceShell({ route, onNavigate, onOpenLanding }: WorkspaceShellProps) {
+  const navigate = (path: AppRoute) => (event: MouseEvent) => {
+    event.preventDefault();
+    onNavigate(path);
+  };
+
   return (
     <AppShell
       contentPadding={0}
@@ -76,75 +116,148 @@ export function WorkspaceShell() {
             </SideNavSection>
           }
         >
-          <SideNavSection title="Workspace" isHeaderHidden>
-            <SideNavItem
-              label="Overview"
-              icon={<FingerprintIcon size={20} aria-hidden />}
-              href="#"
-              isSelected
-            />
-            <SideNavItem label="Chat" icon={<ChatDotsIcon size={20} aria-hidden />} href="#" />
-            <SideNavItem label="Vault" icon={<ShieldCheckIcon size={20} aria-hidden />} href="#" />
-            <SideNavItem label="API keys" icon={<KeyIcon size={20} aria-hidden />} href="#" />
-            <SideNavItem label="Models" icon={<ServerIcon size={20} aria-hidden />} href="#" />
-            <SideNavItem label="Insights" icon={<GraphIcon size={20} aria-hidden />} href="#" />
-          </SideNavSection>
+          {NAV_SECTIONS.map((section) => (
+            <SideNavSection key={section.title} title={section.title} isHeaderHidden>
+              {section.items.map((item) => (
+                <SideNavItem
+                  key={item.route}
+                  label={item.label}
+                  icon={item.icon}
+                  href={item.route}
+                  onClick={navigate(item.route)}
+                  isSelected={route === item.route}
+                  endContent={
+                    item.badge ? <Badge variant="neutral" label={item.badge} /> : undefined
+                  }
+                />
+              ))}
+            </SideNavSection>
+          ))}
           <Divider />
           <SideNavSection title="Account" isHeaderHidden>
             <AccountPanel />
+            <SideNavItem
+              label="Chyme home"
+              icon={<ArrowLeftIcon size={20} aria-hidden />}
+              href="/"
+              onClick={(event: MouseEvent) => {
+                event.preventDefault();
+                onOpenLanding();
+              }}
+            />
           </SideNavSection>
         </SideNav>
       }
     >
-      <Layout
-        height="fill"
-        contentWidth={960}
-        content={
-          <LayoutContent padding={6}>
-            <VStack gap={6}>
-              <VStack gap={2}>
-                <HStack gap={3} vAlign="center">
-                  <ChymeWordmark isMarkOnly />
-                  <Badge variant="neutral" label="Phase 3 · Gateway" />
-                </HStack>
-                <Heading level={1} type="display-1">
-                  Your keys. One interface.
-                </Heading>
-                <Text type="body" color="secondary">
-                  Chyme unifies AI providers behind the credentials you already own — one workspace,
-                  one developer API, and one place to manage every integration.
-                </Text>
-              </VStack>
-
-              <BackendStatus />
-
-              <ModelRegistry />
-
-              <VStack gap={3}>
-                <Text type="label">Modules</Text>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {MODULES.map((module) => (
-                    <Card key={module.name} padding={4}>
-                      <VStack gap={2}>
-                        <HStack gap={2} vAlign="center">
-                          {module.icon}
-                          <Text type="label">{module.name}</Text>
-                        </HStack>
-                        <Text type="supporting" color="secondary">
-                          {module.description}
-                        </Text>
-                        <HStack gap={2} vAlign="center">
-                          <Badge variant="neutral" label="Planned" />
-                        </HStack>
-                      </VStack>
-                    </Card>
-                  ))}
-                </div>
-              </VStack>
-            </VStack>
-          </LayoutContent>
-        }
-      />
+      <Suspense fallback={<PageFallback />}>{renderRoute(route, onNavigate)}</Suspense>
     </AppShell>
   );
+}
+
+function PageFallback() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading page"
+      className="flex min-h-[20rem] items-center justify-center"
+    >
+      <span className="size-6 animate-spin rounded-full border-2 border-[var(--color-border-emphasized)] border-t-[var(--color-accent)]" />
+    </div>
+  );
+}
+
+function renderRoute(route: AppRoute, onNavigate: (path: AppRoute) => void) {
+  const content = (() => {
+    switch (route) {
+      // The chat wants the whole height of the shell; the rest scroll naturally.
+      case '/app/chat':
+        return (
+          <Layout
+            height="fill"
+            contentWidth={1100}
+            content={
+              <LayoutContent padding={6} isScrollable={false}>
+                <ChatPage onNavigate={onNavigate} />
+              </LayoutContent>
+            }
+          />
+        );
+      case '/app':
+        return (
+          <Layout
+            height="fill"
+            contentWidth={1180}
+            content={
+              <LayoutContent padding={6}>
+                <OverviewPage onNavigate={onNavigate} />
+              </LayoutContent>
+            }
+          />
+        );
+      case '/app/vault':
+        return (
+          <Layout
+            height="auto"
+            contentWidth={1100}
+            content={
+              <LayoutContent padding={6}>
+                <VaultPage onNavigate={onNavigate} />
+              </LayoutContent>
+            }
+          />
+        );
+      case '/app/tools':
+        return (
+          <Layout
+            height="auto"
+            contentWidth={1180}
+            content={
+              <LayoutContent padding={6}>
+                <ToolsPage onNavigate={onNavigate} />
+              </LayoutContent>
+            }
+          />
+        );
+      case '/app/models':
+        return (
+          <Layout
+            height="auto"
+            contentWidth={1180}
+            content={
+              <LayoutContent padding={6}>
+                <ModelsPage onNavigate={onNavigate} />
+              </LayoutContent>
+            }
+          />
+        );
+      case '/app/insights':
+        return (
+          <Layout
+            height="auto"
+            contentWidth={1180}
+            content={
+              <LayoutContent padding={6}>
+                <InsightsPage onNavigate={onNavigate} />
+              </LayoutContent>
+            }
+          />
+        );
+      case '/app/keys':
+        return (
+          <Layout
+            height="auto"
+            contentWidth={1100}
+            content={
+              <LayoutContent padding={6}>
+                <ApiKeysPage onNavigate={onNavigate} />
+              </LayoutContent>
+            }
+          />
+        );
+      default:
+        return <OverviewPage onNavigate={onNavigate} />;
+    }
+  })();
+
+  return content;
 }

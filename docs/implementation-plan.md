@@ -1,10 +1,13 @@
 # Chyme — Implementation Plan
 
 **Status:** Phase 0 complete, Phase 1 complete, Phase 2 complete, Phase 3
-complete (the provider engine, the chat and developer API surface, the vault
-and the landing-page overhaul are built and tested; the live Ace ID client,
-the service role key and the production domain are still outstanding — see
-§8).
+complete, Phase 4 built, Phase 5 built, Phase 6 built on the Workers port
+(Phase 6 #2, developer API keys, included; the Go tree is unmodified), Phase 7
+built on the Workers port (usage aggregation, percentiles, error breakdown,
+threat-model review, accessibility and performance passes; the remaining work
+is operational — the first live sign-in and the deploy, see §8). The Ace ID
+client (`chyme-web`) is registered and the service role key lives in the
+GitHub Actions secrets; the production domain is still outstanding — see §8.
 **Scope of this document:** what exists, what it means for Chyme, and exactly how
 the remaining phases are built. Product and API documentation live in
 [ACE-DOCS](../docs-link.md); this file is the engineering map.
@@ -436,7 +439,7 @@ Deliverable: this document. Conflicts, missing dependencies, and risks are in
 2. Go API: config from the environment, Chi router, middleware chain, health
    and version endpoints, structured logging with redaction, CORS, rate limit,
    request timeouts, graceful shutdown.
-3. Frontend: the Astryx shell, the Milk & Marigold theme (built with
+3. Frontend: the Astryx shell, the milk + logo-orange theme (built with
    `astryx theme build`), Solar icons, Figtree + Instrument Serif, and the
    backend status panel that proves the two sides talk.
 4. Tooling: `gofmt`, `go vet`, `go test -race`, `tsc --noEmit`, ESLint,
@@ -524,19 +527,29 @@ What Phase 3 actually built:
 4. Tests: no plaintext in responses, no plaintext in logs, cross-user access
    denied, wrong KEK fails closed, nonce never reused. — done
 
-### Phase 5 — Chat *(backend built in Phase 3; the interface is outstanding)*
+### Phase 5 — Chat *(built)*
 
 1. ReactBits components vendored where they improve the experience (streaming
    cursor, model comparison), the rest plain Astryx.
 2. Streaming over SSE, model switcher, system instructions, generation
-   settings, conversation persistence. — the API side is done: SSE streaming in
-   both wire formats, tool rounds, skills and combined accounting.
+   settings, conversation persistence. — done: the workspace page at
+   `/app/chat` streams over SSE (or answers non-streamed with the full Chyme
+   accounting), switches models from the registry, carries system
+   instructions, temperature, max tokens and skills in an advanced panel
+   (persisted on the device), and persists the conversation in the browser.
+   Tool rounds render inline with their arguments.
 
 ### Phase 6 — Developer API *(built in Phase 3)*
 
 1. OpenAI-compatible `POST /v1/chat/completions` (streaming and not). — done
-2. Developer API key issuance and revocation (hashed at rest). — the schema and
-   the hashing are done; the routes are outstanding.
+2. Developer API key issuance and revocation (hashed at rest). — done on the
+   Cloudflare Workers port (`apps/api/src/store/apikeys.ts`,
+   `crypto/envelope.ts` `developerKeyHash`, `auth/apikeys.ts`, the
+   `/v1/apikeys` routes): keys are `chyme_live_` + 24 random bytes, stored
+   only as an HMAC-SHA256 under the key-encryption key, shown once at
+   creation, scoped to the owner, and accepted as a bearer credential on
+   every protected route. The Go tree is unmodified; the routes will land
+   there when a Go toolchain is available to build and test them.
 3. `openapi.yaml` for the whole surface, generated from the same types. — done:
    `apps/api/openapi/chyme.yaml`, authored rather than generated.
 
@@ -581,8 +594,27 @@ different sizes so the page reads as a set of related parts.
 
 1. Usage aggregation, latency percentiles, provider error breakdown, cost
    estimates from a versioned pricing table (null when pricing is unknown).
-2. Accessibility, performance, and security passes; threat-model review of the
-   credential path.
+   *Built on the Workers port: `requestLogSummary` reduces the ledger with
+   nearest-rank p50/p90/p99 latency, per-provider failure counts, and an
+   error-code breakdown (`apps/api/src/store/chat.ts`, surfaced at
+   `/v1/insights` and on the Insights page). Covered by
+   `apps/api/test/insights.test.ts`. Cost estimates have been versioned since
+   Phase 3 (`apps/api/src/pricing`).*
+2. Accessibility, performance, and security passes; threat-model review of
+   the credential path.
+   *The threat model is written: [`docs/threat-model.md`](threat-model.md)
+   (assets, trust boundaries, ten threats with the mitigations that exist in
+   code, residual risks). The credential path is covered by
+   `apps/api/test/vault.test.ts` (plaintext never at rest, cross-user reads
+   denied, tamper and wrong-KEK fail closed). Accessibility is held to the
+   checks already in the app: focus-visible outlines, `aria-live` for
+   streamed answers, `role="alert"` for errors, decorative icons hidden from
+   the accessibility tree, and a WCAG-safe accent. The performance pass is
+   written up in [`docs/performance.md`](performance.md): the workspace and
+   each page are lazy chunks, the landing stays eager, the error boundary
+   carries inline token fallbacks, and the developer-key lookup path carries
+   a unique index. The bundle is emitted as listed there; the design-system
+   chunk is the known budget.*
 
 ---
 
@@ -654,7 +686,7 @@ different sizes so the page reads as a set of related parts.
 | `src/components/vendor/` | The adapted free component-library components: bento grid, magic card, dot pattern, marquee, shimmer button, count-up. |
 | `src/lib/cn.ts` | The class-name joiner the adapted components expect. |
 | `src/test/setup.ts` | The browser stubs the animation layer needs under jsdom. |
-| `src/theme/chymeTheme.ts` | The Milk and Marigold theme source. |
+| `src/theme/chymeTheme.ts` | The theme source (milk surfaces, the mark's logo-orange accent). |
 | `src/theme/icons.tsx` | Solar Iconset registry for Astryx semantic icon names. |
 | `src/theme/ThemeRoot.tsx` | Theme provider and colour-mode context. |
 | `src/theme/generated/chyme.{css,js,d.ts}` | Compiled theme (`astryx theme build`), committed with a drift check. |
@@ -687,11 +719,14 @@ different sizes so the page reads as a set of related parts.
 | `migrations/0001_initial_schema.sql` | The schema in §4 — authored and **applied** to the dedicated `chyme` project (§0). |
 | `migrations/0002_chat_tools_skills.sql` | The `tools` and `skills` tables — authored and **applied** to the dedicated project. |
 
-### Next files (Phase 4 — the chat interface)
+### Next files (Phase 4 — the chat interface) *(done, except the Go port)*
 
-`apps/web/src/routes/{chat,vault,models,insights}` ·
-`apps/web/src/components/Chat/*` (streaming, model switcher, tool rounds) ·
-`apps/api/internal/platform/httpserver/apikeys.go` (issuance and revocation)
+`apps/web/src/workspace/pages/{ChatPage,VaultPage,ModelsPage,InsightsPage,ToolsPage,ApiKeysPage}.tsx` ·
+`apps/web/src/components/Chat/*` folded into the Chat page (streaming, model switcher, tool rounds) ·
+`/v1/apikeys` on the Workers port (`apps/api/src`) · the Go equivalent
+(`apps/api/internal/platform/httpserver/apikeys.go`) is not in the tree: no
+Go toolchain was available to build and test it, so it was left out rather
+than shipped unverified.
 
 ---
 
@@ -711,10 +746,10 @@ different sizes so the page reads as a set of related parts.
 
 | # | Item | What is needed | What happens meanwhile |
 | --- | --- | --- | --- |
-| O1 | The Ace ID public client | Register a public SPA client in Ace ID / AIDC with the exact redirect URIs (`http://localhost:5173/auth/callback` and the production one), then put its client id in `VITE_ACE_ID_CLIENT_ID` and `ACE_ID_CLIENT_ID`. | The frontend shows the "no client id configured" notice and the API answers `503 auth_not_configured` on the protected routes. |
-| O2 | The service role key | Copy the `chyme` project service role key from the Supabase dashboard into `SUPABASE_SERVICE_ROLE_KEY` in `apps/api/.env`. It is never committed and never reaches the browser. | The protected routes stay disabled; the local flow is covered by the end-to-end test against a local provider and database stub. |
+| O1 | The Ace ID public client | **Resolved 2026-12-01.** The public SPA client is registered as `chyme-web`; `VITE_ACE_ID_CLIENT_ID` / `ACE_ID_CLIENT_ID` default to it in `apps/web/.env.example`, `apps/api/.env.example` and `apps/api/.dev.vars.example`. | A first live sign-in against the real issuer has not been performed — see below. |
+| O2 | The service role key | **Resolved for deployment 2026-12-01.** The key lives in the GitHub Actions secrets (project owner confirmed); deploys can inject it. It is never committed and never reaches the browser. Local sandbox development still runs on the stub. | The local flow is covered by the tests against a stub database; the deployed backend can serve protected routes. |
 | O3 | The production domain | The exact production origin, which fixes the production callback URI, the CORS allowlist and `CHYME_PUBLIC_URL`. | The callback URI is derived from the page origin, so the code needs no change — only the registration does. |
-| O4 | Deployment resources | The Vercel project, the Cloud Run service and the secret manager entries. | Nothing is deployed, and no automatic deployment workflow is enabled. |
+| O4 | Deployment resources | The Vercel project, the Cloud Run service and the secret manager entries. The secrets are in GitHub Actions; CI (`.github/workflows/ci.yml`) runs the gate with no secrets and deploys nothing. There is no deployment workflow in-tree yet. | Nothing is deployed automatically. |
 
 ### Verification that could not be performed from the build environment
 
@@ -726,3 +761,9 @@ different sizes so the page reads as a set of related parts.
 - **Live PostgREST round trip.** The same restriction applies to the Supabase
   REST host. The schema, the RLS isolation and the unique constraint were
   verified directly against the live database through the management API.
+  The service role key is in GitHub Actions (owner-confirmed), so the first
+  deployed smoke test against the live database can be run from there.
+- **Live sign-in.** Client `chyme-web` exists, but the issuer host is not
+  reachable from the build sandbox; the first interactive Ace ID round trip
+  (discovery, JWKS, callback, refresh) is still to be performed from a
+  workstation with network access to `identity.ace-base.cc`.

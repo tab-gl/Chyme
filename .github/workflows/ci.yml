@@ -1,0 +1,55 @@
+name: CI
+
+# What this gate covers: everything that can be checked without account
+# access. No deployment happens here and no secrets are used — the
+# protected paths are exercised against the stubbed database and provider,
+# exactly as they are in local development.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # The version comes from the packageManager field in package.json;
+      # pinning a second one here fails the setup step.
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: Check the API contract parses
+        run: node scripts/check-openapi.mjs
+
+      - name: Check the contract matches the routes
+        run: node scripts/check-contract.mjs

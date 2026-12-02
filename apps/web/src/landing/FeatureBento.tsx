@@ -21,9 +21,11 @@ import { CountUp } from '../components/vendor/CountUp';
 import { cn } from '../lib/cn';
 import { SectionHeading } from './SectionHeading';
 
+import type { AppRoute } from '../app/router';
+
 interface FeatureBentoProps {
-  /** onOpenWorkspace moves to the workspace. */
-  onOpenWorkspace: () => void;
+  /** onOpenWorkspace moves to the workspace, optionally onto a given page. */
+  onOpenWorkspace: (path?: AppRoute) => void;
 }
 
 /**
@@ -31,7 +33,10 @@ interface FeatureBentoProps {
  */
 export function FeatureBento({ onOpenWorkspace }: FeatureBentoProps) {
   return (
-    <section id="features" className="relative mx-auto w-full max-w-6xl px-5 py-24 sm:py-32">
+    <section
+      id="features"
+      className="relative mx-auto w-full max-w-6xl scroll-mt-20 px-5 py-20 sm:py-28"
+    >
       <SectionHeading
         eyebrow="What Chyme does"
         title="Everything a model gateway needs, in one place."
@@ -42,7 +47,7 @@ export function FeatureBento({ onOpenWorkspace }: FeatureBentoProps) {
         <BentoGrid columns={3}>
           {/* One endpoint */}
           <RevealItem className="sm:col-span-2 lg:col-span-2">
-            <MagicCard className="h-full" gradientColor="rgba(240, 180, 75, 0.16)">
+            <MagicCard className="h-full" gradientColor="rgba(248, 104, 0, 0.14)">
               <div className="flex h-full flex-col justify-between gap-6">
                 <div className="max-w-md">
                   <Tag>One endpoint</Tag>
@@ -72,7 +77,7 @@ export function FeatureBento({ onOpenWorkspace }: FeatureBentoProps) {
 
           {/* Failover */}
           <RevealItem>
-            <MagicCard className="h-full" gradientColor="rgba(120, 119, 198, 0.2)">
+            <MagicCard className="h-full" gradientColor="rgba(120, 119, 198, 0.18)">
               <div className="flex h-full flex-col justify-between gap-6">
                 <div>
                   <Tag>Fails over on its own</Tag>
@@ -174,7 +179,7 @@ export function FeatureBento({ onOpenWorkspace }: FeatureBentoProps) {
           {/* Encrypted */}
           <RevealItem className="sm:col-span-2 lg:col-span-2">
             <MagicCard className="h-full" gradientColor="rgba(52, 211, 153, 0.13)">
-              <div className="flex h-full flex-col-col justify-between gap-6 md:flex-row md:items-end">
+              <div className="flex h-full flex-col justify-between gap-6 md:flex-row md:items-end">
                 <div className="max-w-md">
                   <Tag>Encrypted at rest</Tag>
                   <h3 className="mt-3 text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
@@ -186,7 +191,7 @@ export function FeatureBento({ onOpenWorkspace }: FeatureBentoProps) {
                   </p>
                   <button
                     type="button"
-                    onClick={onOpenWorkspace}
+                    onClick={() => onOpenWorkspace('/app/vault')}
                     className={cn(
                       'mt-5 rounded-full border border-[var(--color-border-emphasized)] px-4 py-2',
                       'text-sm font-semibold text-[var(--color-text-primary)]',
@@ -288,7 +293,7 @@ function ToolSteps() {
             className={cn(
               'flex size-5 shrink-0 items-center justify-center rounded-full text-[0.6rem] font-bold',
               step.accent
-                ? 'bg-[var(--color-accent)] text-[var(--color-on-dark)]'
+                ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
                 : 'bg-[var(--color-background-body)] text-[var(--color-text-secondary)] ring-1 ring-[var(--color-border)]',
             )}
           >

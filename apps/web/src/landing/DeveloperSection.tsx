@@ -17,12 +17,15 @@ import { useState } from 'react';
 import { startViewTransition } from '../animation/viewTransition';
 import { RevealGroup, RevealItem } from '../animation/TextReveal';
 import { cn } from '../lib/cn';
+import { Eyebrow } from './SectionHeading';
+
+import type { AppRoute } from '../app/router';
 
 type WireFormat = 'openai' | 'anthropic';
 
 interface DeveloperSectionProps {
-  /** onOpenWorkspace moves to the workspace. */
-  onOpenWorkspace: () => void;
+  /** onOpenWorkspace moves to the workspace, optionally onto a given page. */
+  onOpenWorkspace: (path?: AppRoute) => void;
 }
 
 const OPENAI_EXAMPLE = `POST /v1/chat/completions
@@ -71,12 +74,13 @@ export function DeveloperSection({ onOpenWorkspace }: DeveloperSectionProps) {
   };
 
   return (
-    <section id="developers" className="relative mx-auto w-full max-w-6xl px-5 py-24 sm:py-32">
+    <section
+      id="developers"
+      className="relative mx-auto w-full max-w-6xl scroll-mt-20 px-5 py-24 sm:py-32"
+    >
       <div className="grid gap-12 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-center">
         <div>
-          <span className="inline-flex items-center rounded-full border border-[var(--color-border)] px-2.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">
-            For developers
-          </span>
+          <Eyebrow>For developers</Eyebrow>
           <h2 className="mt-4 text-balance text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">
             A drop-in endpoint for the rest of your stack.
           </h2>
@@ -122,10 +126,10 @@ export function DeveloperSection({ onOpenWorkspace }: DeveloperSectionProps) {
 
           <button
             type="button"
-            onClick={onOpenWorkspace}
+            onClick={() => onOpenWorkspace('/app/keys')}
             className={cn(
               'mt-8 inline-flex items-center gap-2 rounded-full bg-[var(--color-accent)] px-5 py-2.5',
-              'text-sm font-semibold text-[var(--color-on-dark)]',
+              'text-sm font-semibold text-[var(--color-on-accent)]',
               'transition-[transform,box-shadow] duration-200 will-change-transform',
               'hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-16px_rgba(0,0,0,0.45)]',
             )}

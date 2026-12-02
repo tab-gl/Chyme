@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Chyme web application — Astryx components, Milk & Marigold theme, ReactBits interactions.",
+  "description": "Chyme web application — Astryx components, logo-orange theme, ReactBits interactions.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

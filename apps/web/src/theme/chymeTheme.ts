@@ -1,11 +1,13 @@
 /**
- * The Chyme theme — "Milk and Marigold".
+ * The Chyme theme — milk surfaces, logo-orange accent.
  *
  * The theme extends Astryx's Neutral theme so every Astryx component keeps
  * working, then re-seats the identity of the product:
  *
  * - Milk: warm, low-contrast surfaces that let content carry the page.
- * - Marigold: a single warm accent used sparingly for emphasis and action.
+ * - Logo orange: the mark ships #F86800. That orange is the accent — the
+ *   light-mode value is deepened so it keeps a 4.6:1 contrast on milk; the
+ *   dark-mode value is the artwork's orange itself.
  *
  * Typography pairs Figtree (interface) with Instrument Serif (editorial).
  */
@@ -31,9 +33,22 @@ const milkDark = {
   popover: '#1D1813',
 } as const;
 
-/** Marigold accent: a deep marigold on milk, a bright one on charcoal. */
-const marigoldLight = '#8A5A0B';
-const marigoldDark = '#F0B44B';
+/**
+ * Logo-orange accent: the artwork's hue. The light-mode value is deepened
+ * (#BC4E00) so it keeps a 4.6:1 contrast on milk surfaces and carries white
+ * button labels; the dark-mode value is the mark's orange itself, paired
+ * with dark text.
+ */
+const accentLight = '#BC4E00';
+const accentDark = '#F86800';
+
+/**
+ * Orange accent for icons: the artwork's own orange (the mark ships #F86800).
+ * The light-mode value is deepened so accented icons keep a 4:1 contrast on
+ * milk surfaces; the dark-mode value is the artwork's orange itself.
+ */
+const orangeLight = '#CB5500';
+const orangeDark = '#F86800';
 
 const withAlpha = (color: string, alpha: string) => `${color}${alpha}`;
 
@@ -82,12 +97,12 @@ export const chymeTheme = defineTheme({
     '--color-background-popover': [milkLight.popover, milkDark.popover],
     '--color-background-muted': [milkLight.muted, milkDark.muted],
 
-    // Accent — marigold
-    '--color-accent': [marigoldLight, marigoldDark],
-    '--color-accent-muted': ['#F6E9D2', '#3A2C12'],
-    '--color-on-accent': ['#FFFFFF', '#1F1608'],
-    '--color-text-accent': [marigoldLight, marigoldDark],
-    '--color-icon-accent': [marigoldLight, marigoldDark],
+    // Accent — the logo's orange
+    '--color-accent': [accentLight, accentDark],
+    '--color-accent-muted': ['#FBE7D3', '#3A2412'],
+    '--color-on-accent': ['#FFFFFF', '#241103'],
+    '--color-text-accent': [accentLight, accentDark],
+    '--color-icon-accent': [orangeLight, orangeDark],
 
     // Text
     '--color-text-primary': ['#1A1611', '#F5EFE4'],
@@ -96,7 +111,7 @@ export const chymeTheme = defineTheme({
     '--color-on-dark': '#FAF6EE',
     '--color-on-light': '#1A1611',
 
-    // Status — warm enough to sit beside marigold without competing with it.
+    // Status — warm enough to sit beside the logo orange without competing with it.
     '--color-info': ['#2F6E8C', '#8FC4E0'],
     '--color-info-muted': ['#E3EEF3', '#1E2F38'],
     '--color-on-info': ['#FFFFFF', '#10222B'],

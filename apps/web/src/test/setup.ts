@@ -109,4 +109,5 @@ if (typeof window !== 'undefined') {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
