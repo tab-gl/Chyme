@@ -16,6 +16,7 @@ export default tseslint.config(
       '**/dist/**',
       '**/build/**',
       '**/coverage/**',
+      '**/.wrangler/**',
       'apps/web/src/theme/generated/**',
     ],
   },
@@ -26,6 +27,9 @@ export default tseslint.config(
     plugins: {'react-hooks': reactHooks},
     rules: {
       ...reactHooks.configs.recommended.rules,
+      // tsc already proves every name in a type-checked file resolves;
+      // no-undef only duplicates it with browser/worker globals mismatched.
+      'no-undef': 'off',
       '@typescript-eslint/no-unused-vars': [
         'error',
         {argsIgnorePattern: '^_', varsIgnorePattern: '^_'},
@@ -34,7 +38,7 @@ export default tseslint.config(
         'error',
         {prefer: 'type-imports', fixStyle: 'inline-type-imports'},
       ],
-      eqeqeq: ['error', 'always'],
+      eqeqeq: ['error', 'always', { null: 'ignore' }],
       'no-console': ['error', {allow: ['warn', 'error']}],
     },
   },

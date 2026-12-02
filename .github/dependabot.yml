@@ -1,0 +1,40 @@
+# Keep dependency maintenance reviewable: weekly, grouped, never auto-merged.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      astryx:
+        patterns:
+          - '@astryxdesign/*'
+      react:
+        patterns:
+          - react
+          - react-dom
+          - '@types/react'
+          - '@types/react-dom'
+      tooling:
+        patterns:
+          - eslint*
+          - typescript
+          - prettier
+          - vitest
+          - vite
+          - '@vitejs/*'
+          - '@tailwindcss/*'
+    ignore:
+      # Major Astryx and React upgrades go through a manual review with the
+      # theme rebuilt (pnpm theme:build && pnpm theme:check).
+      - dependency-name: '@astryxdesign/core'
+      - dependency-name: react
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3

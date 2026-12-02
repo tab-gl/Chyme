@@ -2,6 +2,7 @@ node_modules
 dist
 build
 coverage
+.wrangler
 pnpm-lock.yaml
 apps/web/src/theme/generated
 apps/api/bin

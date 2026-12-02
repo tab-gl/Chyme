@@ -17,6 +17,10 @@ apps/api/vendor/
 .env.*
 !.env.example
 
+# Cloudflare Worker local state and local variables
+.wrangler
+.dev.vars
+
 
 # Editor / OS
 .DS_Store

@@ -11,16 +11,20 @@
   "scripts": {
     "dev": "pnpm --filter @chyme/web dev",
     "dev:api": "make -C apps/api run",
+    "dev:worker": "pnpm --filter @chyme/api dev",
     "build": "pnpm --filter @chyme/web build",
     "build:api": "make -C apps/api build",
+    "build:worker": "pnpm --filter @chyme/api build",
     "typecheck": "pnpm -r --no-bail --workspace-concurrency=1 typecheck",
     "lint": "pnpm -r --no-bail --workspace-concurrency=1 lint",
     "format": "pnpm -r --no-bail --workspace-concurrency=1 format",
     "format:check": "pnpm -r --no-bail --workspace-concurrency=1 format:check",
     "test": "pnpm -r --no-bail --workspace-concurrency=1 test",
     "test:api": "make -C apps/api test",
+    "test:worker": "pnpm --filter @chyme/api test",
     "theme:build": "pnpm --filter @chyme/web theme:build",
-    "theme:check": "pnpm --filter @chyme/web theme:check"
+    "theme:check": "pnpm --filter @chyme/web theme:check",
+    "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && node scripts/check-openapi.mjs && node scripts/check-contract.mjs"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
