@@ -832,3 +832,23 @@ than shipped unverified.
     authenticates and deploys. O4 is deliberately not started — it connects a
     settled runtime, not the wrong architecture. O3 (the production frontend
     domain and its callback URI) stays with the owner.
+
+12. **2026-12-02 — Voroa target: Go service adapted, readyz and keepalive moved, CI gates Go.**
+    The owner is deploying Chyme's API to Voroa as a conventional Go HTTP
+    server (not the Workers runtime). Landed on this branch: `config.Load`
+    now resolves `PORT` first (bare number → `:PORT`, full `host:port`
+    verbatim) then `CHYME_ADDR` then `:8080`, with tests; `/readyz` on the Go
+    server probes the database and the Ace ID discovery document (2 s bound
+    each, uncached) and answers `503 not_ready` naming the failing
+    dependency — the same semantics as the port; the six-hour Supabase
+    keepalive moved in-process (`internal/keepalive`, read-only ping, 4 s
+    bound, `CHYME_KEEPALIVE=false` opts out) replacing the Workers cron;
+    `apps/api/.env.example` documents `PORT`/`CHYME_ADDR`/`CHYME_KEEPALIVE`;
+    `.github/workflows/ci.yml` runs gofmt, `go vet`, `go test -race ./...`
+    and `go build` on every push/PR (actions/setup-go@v7, `go 1.24` from
+    `apps/api/go.mod`), because this sandbox has no Go toolchain — **the Go
+    tree was not built or tested locally; first proof is the CI run on this
+    branch**. Deployment remains the owner's step; the runbook is
+    `docs/deploy-voroa.md` (runtime env vars only, no build-time variables,
+    health check `/readyz`, `apps/api` service root, DNS/custom-domain move
+    after verification). Nothing is deployed by this change.

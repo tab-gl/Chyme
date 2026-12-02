@@ -64,7 +64,8 @@ plan live in [`docs/implementation-plan.md`](docs/implementation-plan.md).
 The threat model for the credential path lives in
 [`docs/threat-model.md`](docs/threat-model.md); the performance pass is in
 [`docs/performance.md`](docs/performance.md). The production backend cutover
-runbook lives in [`docs/cutover.md`](docs/cutover.md). CI runs the full gate on
+runbook lives in [`docs/cutover.md`](docs/cutover.md) (Workers) and the Voroa runbook
+[`docs/deploy-voroa.md`](docs/deploy-voroa.md). CI runs the full gate on
 pushes and pull requests without secrets or deploys
 (`.github/workflows/ci.yml`). `pnpm verify` runs the same gate plus the
 OpenAPI contract checks locally.

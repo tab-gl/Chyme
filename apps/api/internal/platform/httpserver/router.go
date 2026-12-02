@@ -3,7 +3,9 @@
 package httpserver
 
 import (
+	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -85,7 +87,7 @@ func (s *Server) buildRouter() http.Handler {
 	})
 
 	router.Get("/healthz", handleLiveness)
-	router.Get("/readyz", handleReadiness)
+	router.Get("/readyz", s.handleReadiness)
 
 	router.Route("/v1", func(r chi.Router) {
 		r.Get("/health", s.handleHealth)
@@ -133,9 +135,60 @@ func handleLiveness(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-// handleReadiness answers the readiness probe.
-func handleReadiness(w http.ResponseWriter, r *http.Request) {
-	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ready"})
+// readinessTimeout bounds every readiness probe.
+const readinessTimeout = 2 * time.Second
+
+// identityProbe is the optional readiness hook the verifier implements.
+type identityProbe interface {
+	Probe(ctx context.Context) error
+}
+
+// handleReadiness answers the readiness probe: the database and the identity
+// provider behind every protected route are both probed with a short bound,
+// and the response names whichever configured dependency is dead. Anything
+// not configured stays ready so local development on the stub keeps working.
+func (s *Server) handleReadiness(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), readinessTimeout)
+	defer cancel()
+
+	database := "unconfigured"
+	if s.deps.Database != nil {
+		database = "ok"
+		if err := s.deps.Database.Probe(ctx); err != nil {
+			database = "unreachable"
+		}
+	}
+
+	identity := "unconfigured"
+	if s.cfg.AceIDIssuer != "" {
+		identity = "ok"
+		verifier, ok := s.deps.Verifier.(identityProbe)
+		if !ok {
+			// An issuer without a wired verifier means every protected
+			// route is dead: the deployment is not ready.
+			identity = "unreachable"
+		} else if err := verifier.Probe(ctx); err != nil {
+			identity = "unreachable"
+		}
+	}
+
+	failing := []string{}
+	if database == "unreachable" {
+		failing = append(failing, "database")
+	}
+	if identity == "unreachable" {
+		failing = append(failing, "identity_provider")
+	}
+	if len(failing) > 0 {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "not_ready",
+			"A required dependency is not reachable: "+strings.Join(failing, ", ")+".")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{
+		"status":             "ready",
+		"database":           database,
+		"identity_provider": identity,
+	})
 }
 
 // HealthResponse is the payload of GET /v1/health.

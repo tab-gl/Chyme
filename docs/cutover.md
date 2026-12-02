@@ -1,5 +1,11 @@
 # Chyme — production backend cutover runbook
 
+> **2026-12-02:** the owner's target for `api.chyme.ace-base.cc` changed to a
+> conventional Go HTTP server on Voroa — see `docs/deploy-voroa.md`, which is
+> now the operative runbook. This document is kept because the Workers path
+> (`apps/api/src`) remains a valid fallback and the legacy scoping applies
+> either way.
+
 **State on this branch:** the cutover is *prepared*, not executed. This
 sandbox has no Cloudflare credentials and cannot reach any production host,
 so every step below that touches the live service is yours to run (or to

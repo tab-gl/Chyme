@@ -82,7 +82,10 @@ Rules:
 
 ## Deploy
 
-The production backend cutover runbook lives in `docs/cutover.md`. The audited
-Workers port (`apps/api/`) is the only implementation being deployed;
-`apps/worker/` is explicitly scoped legacy awaiting deletion after the
-cutover is verified. No step in this repository deploys itself.
+`docs/deploy-voroa.md` is the operative production runbook: the Go service in
+`apps/api/` is the target, conventional HTTP server on Voroa, `PORT` injected
+by the platform, health check `/readyz` (real dependency probes), keepalive
+in-process (`CHYME_KEEPALIVE`). `docs/cutover.md` records the previous
+Workers plan (kept as the fallback target). `apps/worker/` is explicitly
+scoped legacy awaiting deletion after a verified production cutover. No step
+in this repository deploys itself.

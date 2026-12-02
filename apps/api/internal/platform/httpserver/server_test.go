@@ -3,6 +3,7 @@ package httpserver
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -290,5 +291,156 @@ func TestModelsEndpointServesTheRegistryAndThePriceList(t *testing.T) {
 		if entry.SourceURL == "" {
 			t.Errorf("%s/%s has no source URL", entry.Provider, entry.Model)
 		}
+	}
+}
+
+func TestReadinessIsReadyWhenNothingIsConfigured(t *testing.T) {
+	cfg := testConfig()
+	cfg.AceIDIssuer = "" // no identity provider: the stub path stays ready
+	server := New(cfg, Dependencies{})
+
+	recorder := httptest.NewRecorder()
+	server.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+	var payload map[string]string
+	if err := json.Unmarshal(recorder.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if payload["database"] != "unconfigured" || payload["identity_provider"] != "unconfigured" {
+		t.Errorf("checks = %v, want both unconfigured", payload)
+	}
+}
+
+func TestReadinessFailsWhenTheDatabaseDoesNotAnswer(t *testing.T) {
+	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "boom", http.StatusInternalServerError)
+	}))
+	defer stub.Close()
+
+	directory, err := store.New(store.Options{URL: stub.URL, ServiceRoleKey: "service-key"})
+	if err != nil {
+		t.Fatalf("store.New() error = %v", err)
+	}
+
+	server := New(testConfig(), Dependencies{Database: directory})
+	recorder := httptest.NewRecorder()
+	server.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusServiceUnavailable)
+	}
+	var envelope httpx.ErrorEnvelope
+	if err := json.Unmarshal(recorder.Body.Bytes(), &envelope); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if envelope.Error.Code != "not_ready" {
+		t.Errorf("code = %q, want not_ready", envelope.Error.Code)
+	}
+}
+
+func TestReadinessIsReadyWhenTheDatabaseAnswers(t *testing.T) {
+	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte("[]"))
+	}))
+	defer stub.Close()
+
+	directory, err := store.New(store.Options{URL: stub.URL, ServiceRoleKey: "service-key"})
+	if err != nil {
+		t.Fatalf("store.New() error = %v", err)
+	}
+
+	server := New(testConfig(), Dependencies{Database: directory})
+	recorder := httptest.NewRecorder()
+	server.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+	var payload map[string]string
+	if err := json.Unmarshal(recorder.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if payload["database"] != "ok" {
+		t.Errorf("database = %q, want ok", payload["database"])
+	}
+}
+
+func TestReadinessChecksTheIdentityProvider(t *testing.T) {
+	issuer := ""
+	var stub *httptest.Server
+	stub = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/.well-known/openid-configuration":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{
+				"issuer": %q,
+				"authorization_endpoint": %q,
+				"token_endpoint": %q,
+				"jwks_uri": %q
+			}`, issuer, issuer+"/authorize", issuer+"/token", issuer+"/jwks.json")
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer stub.Close()
+	issuer = stub.URL
+
+	cfg := testConfig()
+	cfg.AceIDIssuer = issuer
+	cfg.AceIDClientID = "chyme-web"
+
+	verifier, err := oidc.NewVerifier(oidc.Config{Issuer: issuer, Audiences: []string{"chyme-web"}})
+	if err != nil {
+		t.Fatalf("NewVerifier() error = %v", err)
+	}
+
+	server := New(cfg, Dependencies{Verifier: verifier})
+	recorder := httptest.NewRecorder()
+	server.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body = %s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+	var payload map[string]string
+	if err := json.Unmarshal(recorder.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if payload["identity_provider"] != "ok" {
+		t.Errorf("identity_provider = %q, want ok", payload["identity_provider"])
+	}
+}
+
+func TestReadinessFailsWhenTheIdentityProviderDoesNotAnswer(t *testing.T) {
+	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "boom", http.StatusInternalServerError)
+	}))
+	defer stub.Close()
+
+	cfg := testConfig()
+	cfg.AceIDIssuer = stub.URL
+	cfg.AceIDClientID = "chyme-web"
+
+	verifier, err := oidc.NewVerifier(oidc.Config{Issuer: stub.URL, Audiences: []string{"chyme-web"}})
+	if err != nil {
+		t.Fatalf("NewVerifier() error = %v", err)
+	}
+
+	server := New(cfg, Dependencies{Verifier: verifier})
+	recorder := httptest.NewRecorder()
+	server.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusServiceUnavailable)
+	}
+	var envelope httpx.ErrorEnvelope
+	if err := json.Unmarshal(recorder.Body.Bytes(), &envelope); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if envelope.Error.Code != "not_ready" {
+		t.Errorf("code = %q, want not_ready", envelope.Error.Code)
 	}
 }

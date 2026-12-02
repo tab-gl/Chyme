@@ -53,3 +53,38 @@ jobs:
 
       - name: Check the contract matches the routes
         run: node scripts/check-contract.mjs
+
+  go:
+    # The Go API in apps/api (the conventional HTTP server target). The
+    # hosted runners have a Go toolchain, so it is gated here rather than
+    # assumed.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/api/go.mod
+          cache: true
+          cache-dependency-path: apps/api/go.sum
+
+      - name: gofmt
+        run: |
+          out="$(gofmt -l .)"
+          if [ -n "$out" ]; then
+            echo "gofmt needed for:"; echo "$out"; exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -race ./...
+
+      - name: Build
+        run: go build -trimpath -o /tmp/chyme-api ./cmd/chyme-api
