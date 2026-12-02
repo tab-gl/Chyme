@@ -79,38 +79,18 @@ jobs:
       - name: go vet
         run: go vet ./...
 
-      # Split into scopes so a failure names the suspect package even when
-      # logs are not available to the caller. Auth and HTTP surface are the
-      # paths with the most recent changes.
-      - name: Test (auth + crypto)
-        run: go test -race -v ./internal/auth/ ./internal/crypto/
-
-      - name: Test httpserver contract
-        run: go test -race -v ./internal/platform/httpserver/ -run 'TestContractPathsAnswer'
-
-      # On failure the lines are mirrored as workflow-command annotations,
-      # which remain visible via the checks API when raw logs are not.
-      - name: Test httpserver apikeys issue
+      # On failure the output lines are mirrored as workflow-command
+      # annotations, which remain visible via the checks API when raw
+      # logs are not.
+      - name: Test
         run: |
           set +e
-          out="$(go test -race -v ./internal/platform/httpserver/ -run 'TestCreateAPIKeyIssuesOnceAndStoresOnlyTheHash' 2>&1)"
+          out="$(go test -race -v ./... 2>&1)"
           code=$?
           if [ "$code" -ne 0 ]; then
             printf '%s\n' "$out" | sed 's/%/%25/g' | while IFS= read -r line; do printf '::error title=go test::%s\n' "$line"; done
             exit "$code"
           fi
-
-      - name: Test httpserver apikeys validate
-        run: go test -race -v ./internal/platform/httpserver/ -run 'TestCreateAPIKeyRejectsBadInput'
-
-      - name: Test httpserver apikeys rest
-        run: go test -race -v ./internal/platform/httpserver/ -run 'TestListAPIKey|TestDeleteAPIKey|TestDeveloperKey'
-
-      - name: Test httpserver full suite
-        run: go test -race -v ./internal/platform/httpserver/
-
-      - name: Test (everything else)
-        run: go test -race ./internal/config/ ./internal/oidc/ ./internal/keepalive/ ./internal/pricing/ ./internal/store/ ./internal/vault/ ./internal/chat/ ./internal/providers/ ./internal/version/ ./cmd/...
 
       - name: Build
         run: go build -trimpath -o /tmp/chyme-api ./cmd/chyme-api
