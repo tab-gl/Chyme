@@ -3,7 +3,7 @@
  *
  * The page is put together from the animation layer: Lenis smooths the
  * scroll, GSAP drives what belongs to the scroll, Motion handles the states
- * that belong to an element, and the vgpu backdrop is drawn on the graphics
+ * that belong to an element, and the aurora backdrop is drawn on the graphics
  * processor. Each layer stands down on its own when the browser cannot do
  * what it asks, so the page always works.
  */

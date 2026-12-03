@@ -1,15 +1,18 @@
 /**
  * The hero.
  *
- * The headline arrives a word at a time over the GPU backdrop, and the
+ * The headline arrives a word at a time over the aurora backdrop, and the
  * buttons underneath answer the pointer with a small magnetic pull. Nothing
  * here animates a property the compositor cannot carry.
  */
 
 import { motion } from 'motion/react';
 import { useRef } from 'react';
+import { useTheme } from '@astryxdesign/core/theme';
 
-import { GpuBackdrop } from '../animation/gpu/GpuBackdrop';
+import { Aurora } from '../components/vendor/Aurora';
+import { ShinyText } from '../components/vendor/ShinyText';
+import { StarBorder } from '../components/vendor/StarBorder';
 import { TextReveal, RevealGroup, RevealItem } from '../animation/TextReveal';
 import { cn } from '../lib/cn';
 import { Marquee } from '../components/vendor/Marquee';
@@ -21,13 +24,28 @@ interface HeroProps {
   onOpenWorkspace: () => void;
 }
 
+const AURORA_STOPS = ['#E8590C', '#F86800', '#FFC24B'];
+
 /**
  * Hero is the first thing a reader sees.
  */
 export function Hero({ onOpenWorkspace }: HeroProps) {
+  const { mode, token } = useTheme();
+  const light = mode === 'light';
+  const textAccent = token('--color-text-accent') || '#E8590C';
+  const accent = token('--color-accent') || '#E8590C';
+  const onAccent = token('--color-on-accent') || '#241103';
+  const borderTrack = light ? 'rgba(36, 17, 3, 0.4)' : 'rgba(255, 226, 179, 0.35)';
+
   return (
     <section id="top" className="relative isolate overflow-hidden pt-32 pb-20 sm:pt-40">
-      <GpuBackdrop className="-z-10" opacity={0.9} />
+      <Aurora
+        className="pointer-events-none absolute inset-0 -z-10"
+        colorStops={AURORA_STOPS}
+        height={0.45}
+        layers={2}
+        lightMode={light}
+      />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-40 bg-gradient-to-b from-[var(--color-background-body)] to-transparent"
@@ -55,13 +73,14 @@ export function Hero({ onOpenWorkspace }: HeroProps) {
             <TextReveal as="span" className="block">
               Every model you can reach.
             </TextReveal>
-            <TextReveal
-              as="span"
-              className="font-editorial block text-[var(--color-text-accent)]"
-              delay={0.28}
-            >
-              One key that never leaves.
-            </TextReveal>
+            <ShinyText
+              text="One key that never leaves."
+              color={textAccent}
+              shineColor={light ? '#FFF3E0' : '#FFFFFF'}
+              speed={2.6}
+              trigger="loop"
+              className="font-editorial block"
+            />
           </h1>
 
           <RevealGroup className="mx-auto mt-7 max-w-2xl" delay={0.45}>
@@ -75,7 +94,9 @@ export function Hero({ onOpenWorkspace }: HeroProps) {
 
             <RevealItem>
               <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-                <MagneticButton onClick={onOpenWorkspace}>Open the workspace</MagneticButton>
+                <MagneticCta onClick={onOpenWorkspace} accent={accent} onAccent={onAccent} track={borderTrack}>
+                  Open the workspace
+                </MagneticCta>
                 <a
                   href="#developers"
                   className={cn(
@@ -121,19 +142,32 @@ export function Hero({ onOpenWorkspace }: HeroProps) {
 }
 
 /**
- * MagneticButton pulls a little towards the pointer.
+ * MagneticCta pulls a little towards the pointer.
  *
  * The pull is small on purpose — enough to feel alive, not enough to make
- * the button feel loose. The movement is a `transform`, so it is free.
+ * the button feel loose. The light that travels the outline is a StarBorder,
+ * so the call to action reads the same on any background. The movement is a
+ * `transform`, so it is free.
  */
-function MagneticButton({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
-  const ref = useRef<HTMLButtonElement | null>(null);
+function MagneticCta({
+  children,
+  onClick,
+  accent,
+  onAccent,
+  track,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  accent: string;
+  onAccent: string;
+  track: string;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
 
   return (
-    <button
+    <div
       ref={ref}
-      type="button"
-      onClick={onClick}
+      className="inline-block will-change-transform"
       onMouseMove={(event) => {
         const node = ref.current;
         if (!node) {
@@ -150,25 +184,23 @@ function MagneticButton({ children, onClick }: { children: React.ReactNode; onCl
           node.style.transform = 'translate3d(0, 0, 0)';
         }
       }}
-      className={cn(
-        'group relative inline-flex items-center justify-center overflow-hidden rounded-full',
-        'border border-[var(--color-border-emphasized)] bg-[var(--color-accent)] px-6 py-3',
-        'text-sm font-semibold text-[var(--color-on-accent)]',
-        'transition-[transform,box-shadow] duration-200 will-change-transform',
-        'hover:shadow-[0_16px_36px_-16px_rgba(0,0,0,0.45)]',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]',
-      )}
     >
-      <span
-        aria-hidden="true"
-        className="absolute inset-0 -z-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-        style={{
-          background:
-            'linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent) 0 0 / 200% 100% no-repeat',
-          animation: 'chyme-shimmer 2.6s linear infinite',
-        }}
-      />
-      <span className="relative z-10">{children}</span>
-    </button>
+      <StarBorder
+        as="button"
+        onClick={onClick}
+        radius={999}
+        thickness={1.5}
+        duration={3.6}
+        glow={0.7}
+        hover="lap"
+        backgroundColor={accent}
+        textColor={onAccent}
+        borderColor={track}
+        color="#FFE9C7"
+        className="text-sm font-semibold focus-visible:outline-[var(--color-accent)]"
+      >
+        {children}
+      </StarBorder>
+    </div>
   );
 }
