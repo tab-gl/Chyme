@@ -39,7 +39,7 @@ const milkDark = {
  * button labels; the dark-mode value is the mark's orange itself, paired
  * with dark text.
  */
-const accentLight = '#BC4E00';
+const accentLight = '#E8590C';
 const accentDark = '#F86800';
 
 /**
@@ -47,7 +47,7 @@ const accentDark = '#F86800';
  * The light-mode value is deepened so accented icons keep a 4:1 contrast on
  * milk surfaces; the dark-mode value is the artwork's orange itself.
  */
-const orangeLight = '#CB5500';
+const orangeLight = '#E8590C';
 const orangeDark = '#F86800';
 
 const withAlpha = (color: string, alpha: string) => `${color}${alpha}`;
@@ -100,7 +100,7 @@ export const chymeTheme = defineTheme({
     // Accent — the logo's orange
     '--color-accent': [accentLight, accentDark],
     '--color-accent-muted': ['#FBE7D3', '#3A2412'],
-    '--color-on-accent': ['#FFFFFF', '#241103'],
+    '--color-on-accent': '#241103',
     '--color-text-accent': [accentLight, accentDark],
     '--color-icon-accent': [orangeLight, orangeDark],
 

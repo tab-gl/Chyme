@@ -15,7 +15,11 @@ Used as the design system: `@astryxdesign/core`, `@astryxdesign/theme-neutral`,
 
 <https://github.com/DavidHDev/react-bits> · Copyright (c) 2026 David Haz.
 
-The components are used inside the Chyme application. They are not
+Aurora (the landing page backdrop), ShinyText (the hero headline) and
+StarBorder (the hero call to action) are adapted into
+`apps/web/src/components/vendor/`. The adaptations are Chyme's own —
+re-typed for TypeScript, restyled to the Chyme theme — and are used inside
+the Chyme application. They are not redistributed as a library. They are not
 redistributed, sublicensed, or sold as a standalone library or a hosted
 service.
 
@@ -46,20 +50,6 @@ free to use; the club plugins are not installed and not used.
 <https://github.com/darkroomengineering/lenis> · `lenis`.
 
 The smooth scroll on the landing page.
-
-## vgpu — MIT
-
-<https://github.com/vercel-labs/vgpu> · `vgpu`.
-
-The WebGPU surface the landing page's backdrop is drawn on, and the
-`@vgpu/wgsl` build-time shader loader.
-
-## three.js — MIT
-
-<https://github.com/mrdoob/three.js> · `three`.
-
-A peer dependency of `vgpu`, which uses it for its scene and client typing
-surfaces.
 
 ## Solar Icons — MIT
 

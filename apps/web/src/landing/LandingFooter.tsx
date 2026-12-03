@@ -91,7 +91,7 @@ export function LandingFooter({ onOpenWorkspace }: LandingFooterProps) {
             © {new Date().getFullYear()} Chyme. Keys stay yours.
           </p>
           <p className="text-xs text-[var(--color-text-disabled)]">
-            Built with Motion, GSAP, Lenis, and vgpu.
+            Built with Motion, GSAP, Lenis, and React Bits.
           </p>
         </div>
       </div>
